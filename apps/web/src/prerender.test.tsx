@@ -14,6 +14,19 @@ describe("pre-rendered pages", () => {
     expect(html).toContain('href="/rules/"');
     expect(html).not.toContain("<button");
   });
+  it("home carries the headline, the default board, and the differences, with no buttons", () => {
+    const html = prerender("home")!;
+    expect(html).toContain("Shifted");
+    expect(html).toContain("The default setup: light");
+    expect(html).toContain("How it differs from regular chess");
+    expect(html).toContain('href="/rules/"');
+    expect(html).not.toContain("<button");
+  });
+  it("privacy carries the full text, with no close button", () => {
+    const html = prerender("privacy")!;
+    expect(html).toContain("What is not collected");
+    expect(html).not.toContain("<button");
+  });
   it("other pages stay with the app", () => {
     expect(prerender("account")).toBeUndefined();
   });

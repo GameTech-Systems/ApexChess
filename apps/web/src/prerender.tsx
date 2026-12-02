@@ -1,13 +1,28 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { catalog, resolveRuleset } from "@apexchess/engine";
 import { About } from "./About";
+import { HomeDifferences, HomeHero } from "./Home";
+import { Privacy } from "./Privacy";
 import { Rules } from "./Rules";
 import type { Route } from "./routes";
 
 /** The text of a page as static HTML, for its built file; undefined for pages that need the app. */
-export function prerender(route: Route): string | undefined {
+export function prerender(route: Route | "home"): string | undefined {
+  const ruleset = resolveRuleset(catalog, "standard");
+  if (route === "home")
+    return renderToStaticMarkup(
+      <main className="page home">
+        <HomeHero ruleset={ruleset} />
+        <HomeDifferences ruleset={ruleset} />
+      </main>,
+    );
+  if (route === "privacy")
+    return renderToStaticMarkup(
+      <main className="page">
+        <Privacy />
+      </main>,
+    );
   if (route === "rules") {
-    const ruleset = resolveRuleset(catalog, "standard");
     return renderToStaticMarkup(
       <main className="page">
         <Rules ruleset={ruleset} />

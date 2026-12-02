@@ -24,12 +24,16 @@ function pageFiles(): Plugin {
         server: { middlewareMode: true },
         logLevel: "error",
       });
-      let prerender: (route: Route) => string | undefined;
+      let prerender: (route: Route | "home") => string | undefined;
       try {
         ({ prerender } = await server.ssrLoadModule("/src/prerender.tsx"));
       } finally {
         await server.close();
       }
+      writeFileSync(
+        join(outDir, "index.html"),
+        pageHtml(index, "/", ROUTE_TITLES.home, prerender("home")),
+      );
       for (const route of Object.keys(ROUTE_PATHS) as Route[]) {
         const dir = join(outDir, ROUTE_PATHS[route]);
         mkdirSync(dir, { recursive: true });

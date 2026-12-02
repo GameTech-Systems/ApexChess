@@ -6,7 +6,7 @@ Updated 2026-12-02 by S28 (Sonnet 5.5 · medium). `/end-session` rewrites this f
 - Phase 8 (launch prep). Product complete through UI1; S22 to S24, S26 to S28, S30 to S34 done. Plan: `docs/LAUNCH-PLAN.md`.
 - S34: PGN import UI (D26). Home "More" has "Open a PGN game" (`PgnImport.tsx`): file picker or paste, opens `Replay` through `importPgn` / `openPgnFile` in `share.ts` (reads under the ruleset version the PGN names; cap `PGN_MAX_CHARS` 200k; errors in plain words). Replay offers "Play on from here" (`playOn.ts`: `canPlayOn`, `resumeFrom`; `Game` takes `resume`) for live-version, unfinished games, also for share links; retired versions replay only. Nothing saved or uploaded; works offline.
 - S33 PGN export (`packages/engine/src/pgn.ts`, tags per D25 default, provisional). S32 tutorial at `/tutorial/`.
-- S28g (2026-12-02): pasted Grok site audit triaged (`docs/reviews/2026-12-02-s28g-triage.md`); one real low item: Home and Privacy are not prerendered (extend S31). No code changed.
+- S28g (2026-12-02): pasted Grok site audit triaged (`docs/reviews/2026-12-02-s28g-triage.md`); one real item, fixed after: Home and Privacy are now prerendered (`prerender.tsx`; Home writes `index.html`). Home button now reads "Play the default setup displayed above". Owner kept Beta labels and chose no annotated diagram.
 - Not done: S25, S29 are the owner's.
 
 ## Next session
