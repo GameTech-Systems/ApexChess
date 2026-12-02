@@ -43,36 +43,10 @@ export function Home({
   const [chosen, setOpponent] = useState<Opponent>("computer");
   const opponent = !online && chosen === "online" ? "computer" : chosen;
   const [level, setLevel] = useState<Level>(initialLevel);
-  const def = ruleset.setup.default.pieces;
-  const { board } = ruleset;
-  const light = board.sides.light.corner;
-  const dark = board.sides.dark.corner;
-  const max = ruleset.setup.constraints.beyondFrontChord.maxPieces;
 
   return (
     <div className="home">
-      <section className="hero" aria-labelledby="headline">
-        <div className="hero-text">
-          <h1 id="headline" className="headline">
-            <span>Chess</span>
-            <span className="shift">Shifted</span>
-          </h1>
-          <p className="lede">
-            The chess pieces you know, on a board turned 45°. Each king starts in its own corner,
-            and you can bring your own setup.
-          </p>
-        </div>
-        <div className="hero-board">
-          <Board
-            board={board}
-            position={startPosition(ruleset, def, def)}
-            view="light"
-            pieceSet={ruleset.pieces}
-            coordinates={false}
-            label={`The default setup: light's king on ${light}, dark's on ${dark}`}
-          />
-        </div>
-      </section>
+      <HomeHero ruleset={ruleset} />
 
       <section className="start" aria-labelledby="start-title">
         <h2 id="start-title">Start a game</h2>
@@ -138,7 +112,7 @@ export function Home({
             className="primary"
             onClick={() => onStart(opponent, "default", level)}
           >
-            <strong>Play the default setup</strong>
+            <strong>Play the default setup displayed above</strong>
             <small>Both armies start in the standard arrangement.</small>
           </button>
           <button
@@ -152,34 +126,7 @@ export function Home({
         </div>
       </section>
 
-      <section className="differences" aria-labelledby="diff-title">
-        <h2 id="diff-title">How it differs from regular chess</h2>
-        <ul>
-          <li>
-            The board stands on its corner. Light&apos;s king starts on {light} and dark&apos;s on{" "}
-            {dark}, facing each other down the middle.
-          </li>
-          <li>
-            Pawns step straight ahead toward the opposing corner, capture one square forward and to
-            the side, may advance forward along the outer-edge squares, and promote only on the far
-            corner.
-          </li>
-          <li>No castling and no en passant.</li>
-          <li>
-            Player&apos;s Choice: arrange your own army. Your king keeps its corner, and only{" "}
-            {max === 1 ? "one piece" : `${max} pieces`} may start beyond your front chord (
-            {chordSpan(ruleset, "light", ruleset.setup.constraints.frontChord)} for light).
-          </li>
-        </ul>
-        <p>
-          Bishops travel diagonally ahead (a ray) and across (a chord). Everything else is chess:
-          rooks travel on the slants (ranks and files); kings, queens, and knights move the same as
-          regular chess. Check, checkmate, stalemate, and promotion work the way you expect.{" "}
-          <button type="button" className="link" onClick={() => onOpen("rules")}>
-            Read the rules, with every piece&apos;s moves
-          </button>
-        </p>
-      </section>
+      <HomeDifferences ruleset={ruleset} onOpen={onOpen} />
 
       <section className="more" aria-labelledby="more-title">
         <h2 id="more-title">More</h2>
@@ -235,5 +182,85 @@ export function Home({
         </ul>
       </section>
     </div>
+  );
+}
+
+/** The headline, lede, and default-setup board; also rendered at build time (prerender.tsx). */
+export function HomeHero({ ruleset }: { ruleset: ResolvedRuleset }) {
+  const def = ruleset.setup.default.pieces;
+  const { board } = ruleset;
+  const light = board.sides.light.corner;
+  const dark = board.sides.dark.corner;
+  return (
+    <section className="hero" aria-labelledby="headline">
+      <div className="hero-text">
+        <h1 id="headline" className="headline">
+          <span>Chess</span>
+          <span className="shift">Shifted</span>
+        </h1>
+        <p className="lede">
+          The chess pieces you know, on a board turned 45°. Each king starts in its own corner, and
+          you can bring your own setup.
+        </p>
+      </div>
+      <div className="hero-board">
+        <Board
+          board={board}
+          position={startPosition(ruleset, def, def)}
+          view="light"
+          pieceSet={ruleset.pieces}
+          coordinates={false}
+          label={`The default setup: light's king on ${light}, dark's on ${dark}`}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** How the game differs from chess; also rendered at build time. Without `onOpen` it links. */
+export function HomeDifferences({
+  ruleset,
+  onOpen,
+}: {
+  ruleset: ResolvedRuleset;
+  onOpen?: (panel: Panel) => void;
+}) {
+  const { board } = ruleset;
+  const light = board.sides.light.corner;
+  const dark = board.sides.dark.corner;
+  const max = ruleset.setup.constraints.beyondFrontChord.maxPieces;
+  return (
+    <section className="differences" aria-labelledby="diff-title">
+      <h2 id="diff-title">How it differs from regular chess</h2>
+      <ul>
+        <li>
+          The board stands on its corner. Light&apos;s king starts on {light} and dark&apos;s on{" "}
+          {dark}, facing each other down the middle.
+        </li>
+        <li>
+          Pawns step straight ahead toward the opposing corner, capture one square forward and to
+          the side, may advance forward along the outer-edge squares, and promote only on the far
+          corner.
+        </li>
+        <li>No castling and no en passant.</li>
+        <li>
+          Player&apos;s Choice: arrange your own army. Your king keeps its corner, and only{" "}
+          {max === 1 ? "one piece" : `${max} pieces`} may start beyond your front chord (
+          {chordSpan(ruleset, "light", ruleset.setup.constraints.frontChord)} for light).
+        </li>
+      </ul>
+      <p>
+        Bishops travel diagonally ahead (a ray) and across (a chord). Everything else is chess:
+        rooks travel on the slants (ranks and files); kings, queens, and knights move the same as
+        regular chess. Check, checkmate, stalemate, and promotion work the way you expect.{" "}
+        {onOpen ? (
+          <button type="button" className="link" onClick={() => onOpen("rules")}>
+            Read the rules, with every piece&apos;s moves
+          </button>
+        ) : (
+          <a href={ROUTE_PATHS.rules}>Read the rules, with every piece&apos;s moves</a>
+        )}
+      </p>
+    </section>
   );
 }

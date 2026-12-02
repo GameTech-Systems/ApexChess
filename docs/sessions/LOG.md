@@ -53,3 +53,4 @@ One line per session, appended by `/end-session`. Usage is the owner's `/usage` 
 | 2026-11-27 | S34 | Sonnet 5.5 · medium | done | (see PR) | PGN import UI: file or paste on Home opens Replay; D26 default |
 | 2026-11-27 | S34 | Sonnet 5.5 · medium | done | (see PR) | Play on from here after PGN import; More menu order fixed |
 | 2026-12-02 | S28 | Sonnet 5.5 · medium | done | (see PR) | Grok site audit triaged (s28g): only Home/Privacy prerender is real |
+| 2026-12-02 | S31 | Sonnet 5.5 · medium | done | (see PR) | Prerender Home and Privacy; Home button says "displayed above" |

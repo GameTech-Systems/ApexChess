@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "./contact";
 
-export function Privacy({ onClose }: { onClose: () => void }) {
+export function Privacy({ onClose }: { onClose?: () => void }) {
   return (
     <section aria-label="Privacy" className="rules">
       <h1>Privacy</h1>
@@ -106,9 +106,11 @@ export function Privacy({ onClose }: { onClose: () => void }) {
         Questions about your data, or a request to delete it, go to{" "}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
+      {onClose && (
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      )}
     </section>
   );
 }
