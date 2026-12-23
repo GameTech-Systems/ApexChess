@@ -30,6 +30,40 @@ describe("computerMove", () => {
   }
 });
 
+describe("the levels between depths", () => {
+  const game = newGame(ruleset, startPosition(ruleset, preset, preset));
+  it("go from weakest to strongest in the menu", () => {
+    expect(Object.values(levels).map((l) => l.label)).toEqual([
+      "Random moves",
+      "Beginner",
+      "Easy",
+      "Casual",
+      "Medium",
+      "Hard",
+    ]);
+  });
+  it("play like the full search unless the draw says to slip", () => {
+    // The first draw decides: at or above `slip` searches, below it moves at random.
+    const first = (value: number, seed: number) => {
+      const rest = seededRandom(seed);
+      let used = false;
+      return () => (used ? rest() : ((used = true), value));
+    };
+    for (const [level, full] of [
+      ["beginner", "easy"],
+      ["casual", "medium"],
+    ] as const) {
+      const slip = levels[level].slip;
+      const same = (v: number, seed: number) =>
+        moveText(computerMove(ruleset, game, level, first(v, seed))!) ===
+        moveText(computerMove(ruleset, game, full, seededRandom(seed))!);
+      const seeds = [1, 2, 3, 4, 5, 6];
+      expect(seeds.every((s) => same(slip, s))).toBe(true);
+      expect(seeds.every((s) => same(0, s))).toBe(false);
+    }
+  });
+});
+
 describe("thinkMove", () => {
   const game = () => newGame(ruleset, startPosition(ruleset, preset, preset));
   const request = () => ({ ruleset, game: game(), level: "medium" as Level, seed: 9 });
