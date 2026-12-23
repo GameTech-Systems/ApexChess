@@ -42,6 +42,39 @@ describe("share links", () => {
     expect(got).toEqual({ kind: "game", record: rec, ruleset });
     expect(rec.moves).toHaveLength(6);
   });
+  it("carries how a game ended off the board, and still opens links made without it", () => {
+    const rec = played(4);
+    const endings = [
+      { status: "resigned", winner: "dark" },
+      { status: "time", winner: "light" },
+      { status: "draw", reason: "agreement" },
+      { status: "draw", reason: "time" },
+    ] as const;
+    for (const ending of endings)
+      expect(parseShare(ruleset, gameLink(ruleset, rec, ending))).toEqual({
+        kind: "game",
+        record: rec,
+        ruleset,
+        ending,
+      });
+    // "standard|1.0.0|light|dark|moves", with no ending field, is what older links hold.
+    const text = atob(gameLink(ruleset, rec).slice(6).replace(/-/g, "+").replace(/_/g, "/"));
+    expect(text.split("|")).toHaveLength(5);
+  });
+  it("rejects an ending it does not know", () => {
+    const link = (ending: string) =>
+      "#game=" +
+      btoa(
+        atob(gameLink(ruleset, played(2)).slice(6).replace(/-/g, "+").replace(/_/g, "/")) +
+          `|${ending}`,
+      )
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    expect(parseShare(ruleset, link("resigned.light"))).toBeDefined();
+    for (const bad of ["resigned.blue", "won.light", "draw.stalemate", "x"])
+      expect(parseShare(ruleset, link(bad)), bad).toBeUndefined();
+  });
   it("still opens a game recorded under a retired ruleset version, with that version's rules", () => {
     const old = resolveRuleset(catalog, "standard", "0.1.0");
     expect(old.status).toBe("retired");
@@ -72,6 +105,13 @@ describe("importPgn", () => {
     expect(importPgn(toPgn(ruleset, rec))).toEqual({
       ok: true,
       shared: { kind: "game", record: rec, ruleset },
+    });
+  });
+  it("keeps a resignation through export and import", () => {
+    const ending = { status: "resigned", winner: "light" } as const;
+    expect(importPgn(toPgn(ruleset, played(6), ending))).toMatchObject({
+      ok: true,
+      shared: { ending },
     });
   });
   it("opens a game from a retired ruleset version", () => {

@@ -2,6 +2,7 @@ import {
   replay,
   result,
   type GameRecord,
+  type GameState,
   type Pieces,
   type ResolvedRuleset,
   type Side,
@@ -21,11 +22,17 @@ export interface Resume {
  * A game can be played on after `step` moves if it is of the live ruleset version (a retired
  * version replays but starts no new games, D21) and the position then is not over.
  */
-export function canPlayOn(live: ResolvedRuleset, record: GameRecord, step: number): boolean {
+export function canPlayOn(
+  live: ResolvedRuleset,
+  record: GameRecord,
+  step: number,
+  /** The game after `step` moves, if already worked out. */
+  shown?: GameState,
+): boolean {
   if (record.ruleset.id !== live.id || record.ruleset.version !== live.version) return false;
   if (!Number.isInteger(step) || step < 0 || step > record.moves.length) return false;
-  const shown = replay(live, { ...record, moves: record.moves.slice(0, step) });
-  return result(live, shown).status === "ongoing";
+  const game = shown ?? replay(live, { ...record, moves: record.moves.slice(0, step) });
+  return result(live, game).status === "ongoing";
 }
 
 /** Continue from `record` after `step` moves, with player 1 on `side`. */

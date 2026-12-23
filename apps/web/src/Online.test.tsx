@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { catalog, mirrorSetup, newRecord, resolveRuleset } from "@apexchess/engine";
 import type { RoomView } from "@apexchess/online";
 import { App } from "./App";
-import { EventLock, EventNoGame, OnlineGame, RoomWaiting } from "./Online";
+import { EventLock, EventNoGame, Online, OnlineGame, RoomWaiting } from "./Online";
 
 const ruleset = resolveRuleset(catalog, "standard");
 const setup = catalog.setups[0]!.pieces;
@@ -26,6 +26,7 @@ const game = (v: Partial<RoomView>) =>
       view={{ ...view, ...v }}
       ruleset={ruleset}
       send={() => undefined}
+      onAway={() => undefined}
       onLeave={() => undefined}
     />,
   );
@@ -42,6 +43,7 @@ describe("online play screens", () => {
     expect(html).toContain("ABC234");
     expect(html).toContain("hidden");
     expect(html).toContain("5 + 3");
+    expect(html).toContain("Copy invitation link");
   });
 
   it("offers resign and draw, never undo", () => {
@@ -70,6 +72,32 @@ describe("online play screens", () => {
     expect(html).toContain("3:00");
     expect(html).toContain("clock keeps running");
     expect(game({}).toString()).not.toContain("clock-");
+  });
+
+  it("puts the opponent's clock above the board and yours below, beside the game's side column", () => {
+    const html = game({
+      timeControl: "3+2",
+      clock: { light: 61_000, dark: 180_000, running: "light" },
+    });
+    expect(html).toContain('<main class="game"');
+    const at = ["clock-light running", 'class="board"', "clock-dark", "game-side"].map((t) =>
+      html.indexOf(t),
+    );
+    expect(at.every((n) => n > 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it("leaves an unfinished game only through a choice, and a finished one at once", () => {
+    expect(game({})).toContain("Leave game");
+    expect(game({})).not.toContain("Leave room");
+    expect(game({ phase: "over", end: { status: "resigned", winner: "dark" } })).toContain(
+      "Leave room",
+    );
+  });
+
+  it("has the same sound and dark-square options as a local game", () => {
+    expect(game({})).toContain("Sound");
+    expect(game({})).toContain("Dark squares");
   });
 
   it("says when a game is rated (S19d)", () => {
@@ -166,5 +194,29 @@ describe("returning to a game", () => {
     expect(renderToStaticMarkup(<App storage={storage} />)).toContain(
       "Connecting to the game server",
     );
+  });
+});
+
+describe("an invitation to a private room", () => {
+  const online = (storage: { getItem: () => string | null; setItem: () => undefined }) =>
+    renderToStaticMarkup(
+      <Online
+        ruleset={ruleset}
+        presets={[]}
+        store={storage}
+        onExit={() => undefined}
+        invite="XYZ789"
+      />,
+    );
+  it("asks for a setup, naming the room it joins", () => {
+    const html = online({ getItem: () => null, setItem: () => undefined });
+    expect(html).toContain("You are invited to room XYZ789");
+    expect(html).toContain("Lock setup and join room XYZ789");
+  });
+  it("does not give up a seat already held without asking", () => {
+    const saved = JSON.stringify({ room: "ABC234", token: "t" });
+    const html = online({ getItem: () => saved, setItem: () => undefined });
+    expect(html).toContain("Return to room ABC234");
+    expect(html).toContain("Give up that seat and join room XYZ789");
   });
 });

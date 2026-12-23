@@ -17,9 +17,11 @@ export function Privacy({ onClose }: { onClose?: () => void }) {
       </p>
       <h2>What is stored</h2>
       <p>
-        Setups you save, and the time control you last picked for online play, are kept in this
-        browser's local storage so you can reuse them. They stay on this device and are never sent
-        to us. Clearing your browser's site data removes them.
+        Setups you save, the time control you last picked for online play, and your unfinished game
+        against the computer or on one screen (its setups and moves) are kept in this browser's
+        local storage so you can come back to them. The unfinished game is removed when it ends or
+        another starts. They stay on this device and are never sent to us. Clearing your browser's
+        site data removes them.
       </p>
       <h2>Online games</h2>
       <p>
@@ -28,8 +30,8 @@ export function Privacy({ onClose }: { onClose?: () => void }) {
         ended) until 7 days after its last move, then deletes it. In a timed game it also keeps each
         player's time left and when the current turn began, so it can run the clock; these go with
         the room. Only a rated game (below) links a room to accounts, and no names are shown outside
-        events (below). This browser keeps a random room ticket so you can rejoin after a reload;
-        leaving the room removes it.
+        events (below). This browser keeps a random room ticket so you can rejoin after a reload; it
+        is removed when you leave the room, or when you leave the page of a finished game.
       </p>
       <h2>Game archive</h2>
       <p>
@@ -85,10 +87,11 @@ export function Privacy({ onClose }: { onClose?: () => void }) {
       </p>
       <h2>Share links</h2>
       <p>
-        A setup or game link is made in your browser and holds the rules version, the setups, and
-        the moves, after a # in the address. Browsers do not send that part to a server, so the site
-        never receives or stores it. Anyone you give the link to can read what is in it. It holds no
-        names, room codes, or tickets.
+        A setup or game link is made in your browser and holds the rules version, the setups, the
+        moves, and how the game ended, after a # in the address. Browsers do not send that part to a
+        server, so the site never receives or stores it. Anyone you give the link to can read what
+        is in it. It holds no names, room codes, or tickets. An invitation link to a private room
+        holds only the room's code, kept from the server in the same way until you join.
       </p>
       <h2>Limits on requests</h2>
       <p>

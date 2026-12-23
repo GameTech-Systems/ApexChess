@@ -6,6 +6,9 @@ import {
   clearTicket,
   clockText,
   endText,
+  parseRoomHash,
+  roomLink,
+  turnTitle,
   loadTicket,
   loadTimeControl,
   lockFor,
@@ -178,5 +181,30 @@ describe("seekMessage (S19d)", () => {
   });
   it("sends no session for an anonymous player", () => {
     expect(JSON.parse(seekMessage(lock))).toEqual({ type: "seek", ...lock });
+  });
+});
+
+describe("inviting a friend to a private room", () => {
+  it("puts the code in a link fragment, and reads only real codes back", () => {
+    expect(roomLink("ABC234")).toBe("#room=ABC234");
+    expect(parseRoomHash("#room=ABC234")).toBe("ABC234");
+    expect(parseRoomHash("#room=abc234")).toBe("ABC234");
+    for (const bad of [
+      "",
+      "#room=",
+      "#room=ABC23",
+      "#room=ABC2340",
+      "#room=ABC10O",
+      "#event=ABC234",
+    ])
+      expect(parseRoomHash(bad), bad).toBeUndefined();
+  });
+});
+
+describe("the tab title during an online game", () => {
+  it("says whose move it is, so a player in another tab can see it", () => {
+    expect(turnTitle(false, true)).toBe("Your move | Apex Chess");
+    expect(turnTitle(false, false)).toBe("Opponent's move | Apex Chess");
+    expect(turnTitle(true, false)).toBe("Game over | Apex Chess");
   });
 });

@@ -48,7 +48,7 @@ describe("App", () => {
     expect(html).toContain("Two players, one screen");
     expect(html).toContain("Play the computer");
     expect(html).toContain("Random moves");
-    expect(html).not.toContain("to move");
+    expect(html).not.toMatch(/(Light|Dark) to move/);
   });
 
   it("against the computer, builds only the player's setup", () => {
@@ -57,12 +57,13 @@ describe("App", () => {
     expect(html).not.toContain("look away");
   });
 
-  it("in hot seat, opens on the setup builder with the army to place and no game yet", () => {
+  it("in hot seat, opens on the setup builder from the default setup and no game yet", () => {
     const html = renderToStaticMarkup(<App initialMode="hotseat" />);
     expect(html).toContain("Player 1: build your setup");
-    expect(html).toContain("pawn ×8");
+    expect(html).toContain("All pieces placed. Ready to play.");
+    expect(html).toContain("Shuffle");
     expect(html).toContain("Choose");
-    expect(html).not.toContain("to move");
+    expect(html).not.toMatch(/(Light|Dark) to move/);
   });
 });
 
@@ -95,7 +96,7 @@ describe("Home page", () => {
   });
   it("starts straight into a game with the default setup", () => {
     const vs = renderToStaticMarkup(<App initialMode="computer" initialSetup="default" />);
-    expect(vs).toContain("light to move");
+    expect(vs).toContain("Light to move");
     expect(vs).not.toContain("Build your setup");
     const hot = renderToStaticMarkup(<App initialMode="hotseat" initialSetup="default" />);
     expect(hot).toContain("Player 1 plays light, Player 2 plays dark.");
@@ -133,7 +134,7 @@ describe("Play aids", () => {
 describe("Game", () => {
   it("starts with light to move, black dark squares, and each player's seat", () => {
     const html = renderToStaticMarkup(<Game setups={[setup, setup]} onChangeSetups={() => {}} />);
-    expect(html).toContain("light to move");
+    expect(html).toContain("Light to move");
     expect(html).toContain("--sq-dark:#000000");
     expect(html).toContain("Player 1 plays light, Player 2 plays dark.");
   });
@@ -153,8 +154,9 @@ describe("Game", () => {
     const html = renderToStaticMarkup(
       <Game setups={resume.setups} resume={resume} onChangeSetups={() => {}} computer="easy" />,
     );
-    expect(html).toContain("dark to move");
+    expect(html).toContain("Dark to move");
     expect(html).toContain("You play dark, the computer (Easy) plays light.");
     for (const m of rec.moves) expect(html).toContain(m);
+    expect(html).toMatch(/Light: \w\d (to|takes) \w\d/); // the last move, said in the status line
   });
 });

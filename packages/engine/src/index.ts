@@ -10,3 +10,4 @@ export * from "./record";
 export * from "./pgn";
 export * from "./setupcode";
 export * from "./ai";
+export * from "./randomsetup";

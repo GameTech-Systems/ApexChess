@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  randomSetup,
+  seededRandom,
   setupArea,
   type Pieces,
   type Position,
@@ -34,10 +36,11 @@ export interface Preset {
 interface Props {
   ruleset: ResolvedRuleset;
   title: string;
+  /** Presets to offer. With none, the builder offers no starting points at all (the tutorial). */
   presets: Preset[];
   store: KeyValueStore;
   onDone: (pieces: Pieces) => void;
-  /** Arrangement to start from, e.g. one opened from a setup link. */
+  /** Arrangement to start from, e.g. one opened from a setup link; the default setup if absent. */
   initial?: Pieces;
   /** Seat the setup is built from, so the board and its coordinates match where it will start. */
   side?: Side;
@@ -64,7 +67,9 @@ export function SetupBuilder({
   hint,
   doneLabel = "Done",
 }: Props) {
-  const [pieces, setPieces] = useState<Pieces>(() => withCornerPiece(ruleset, initial ?? {}));
+  const [pieces, setPieces] = useState<Pieces>(() =>
+    withCornerPiece(ruleset, initial ?? ruleset.setup.default.pieces),
+  );
   const [copied, setCopied] = useState(false);
   const [held, setHeld] = useState<Held>();
   const [saved, setSaved] = useState(() => loadSetups(store));
@@ -156,10 +161,38 @@ export function SetupBuilder({
       <p className="lede">
         You set up as {side}. Your {constraints.cornerPiece} is fixed on {cornerSquare}. Fill every
         square up to the front chord ({frontSpan}); {onePiece} goes on the highlighted chord beyond
-        it ({beyondSpan}). Pick a piece below, then tap a square. Tap a placed piece and then
-        another square to swap them.
+        it ({beyondSpan}). Tap a piece on the board, then another square, to swap them. To place
+        pieces one by one, clear the board and pick them from the list below it.
       </p>
       {hint && <p className="hint">{hint}</p>}
+      {presets.length > 0 && (
+        <div role="group" aria-label="Start from" className="controls start-from">
+          <button type="button" onClick={() => load(ruleset.setup.default.pieces)}>
+            Default setup
+          </button>
+          <button
+            type="button"
+            onClick={() => load(randomSetup(ruleset, seededRandom(Math.random() * 2 ** 32)))}
+          >
+            Shuffle
+          </button>
+          <label>
+            Preset{" "}
+            <select
+              value=""
+              onChange={(e) => {
+                const hit = presets.find((p) => p.name === e.target.value);
+                if (hit) load(hit.pieces);
+              }}
+            >
+              <option value="">Choose…</option>
+              {presets.map((p) => (
+                <option key={p.name}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <Board
         board={ruleset.board}
         position={position}
@@ -238,21 +271,6 @@ export function SetupBuilder({
         ))}
       </ul>
       <div className="controls">
-        <label>
-          Preset{" "}
-          <select
-            value=""
-            onChange={(e) => {
-              const hit = presets.find((p) => p.name === e.target.value);
-              if (hit) load(hit.pieces);
-            }}
-          >
-            <option value="">Choose…</option>
-            {presets.map((p) => (
-              <option key={p.name}>{p.name}</option>
-            ))}
-          </select>
-        </label>
         <label>
           Name <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
         </label>
