@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs scripts
 import { versionJson, writeVersion } from "../write-version.mjs";
 // @ts-expect-error plain .mjs scripts
-import { smoke } from "../smoke.mjs";
+import { smoke, smokeOnceLive } from "../smoke.mjs";
 
 const root = join(__dirname, "..", "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -87,6 +87,31 @@ describe("smoke test", () => {
   it("fails when the live commit is not the deployed one", async () => {
     const r = await smoke("https://x.test", { expectCommit: SHA, ...fakes([], "deadbeef") });
     expect(r.failures.join()).toMatch(/commit/);
+  });
+  it("tries again while the site still serves the previous deploy, then passes", async () => {
+    const old = fakes([], "deadbeef");
+    const live = fakes();
+    let waits = 0;
+    const r = await smokeOnceLive("https://x.test", {
+      expectCommit: SHA,
+      ...live,
+      fetchFn: (url: string, init?: { method?: string }) =>
+        (waits < 2 ? old : live).fetchFn(url, init),
+      wait: async () => void waits++,
+    });
+    expect(r.failures).toEqual([]);
+    expect(waits).toBe(2);
+  });
+  it("still fails after the last try when the site is broken", async () => {
+    let waits = 0;
+    const r = await smokeOnceLive("https://x.test", {
+      expectCommit: SHA,
+      ...fakes(["api"]),
+      tries: 3,
+      wait: async () => void waits++,
+    });
+    expect(r.failures.join()).toMatch(/api/);
+    expect(waits).toBe(2);
   });
 });
 

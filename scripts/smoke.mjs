@@ -107,13 +107,32 @@ export async function smoke(base, opts = {}) {
   return { failures };
 }
 
+/** Runs the checks until they pass: a new deploy takes some seconds to reach every Cloudflare server. */
+export async function smokeOnceLive(base, opts = {}) {
+  const {
+    tries = 10,
+    wait = () => new Promise((ok) => globalThis.setTimeout(ok, 6000)),
+    ...rest
+  } = opts;
+  let result = await smoke(base, rest);
+  for (let n = 1; n < tries && result.failures.length; n++) {
+    await wait();
+    result = await smoke(base, rest);
+  }
+  return result;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [base, commit] = process.argv.slice(2);
   if (!base) {
     console.error("usage: smoke.mjs <baseUrl> [commit]");
     process.exit(2);
   }
-  const { failures } = await smoke(base, { expectCommit: commit });
+  // Only a fresh deploy (a named commit) is worth waiting for.
+  const { failures } = await smokeOnceLive(base, {
+    expectCommit: commit,
+    tries: commit ? 10 : 1,
+  });
   failures.forEach((f) => console.error("FAIL", f));
   console.log(failures.length ? "smoke: failed" : "smoke: ok");
   process.exit(failures.length ? 1 : 0);
