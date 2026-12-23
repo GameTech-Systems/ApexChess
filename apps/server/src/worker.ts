@@ -53,6 +53,7 @@ import { insertGame } from "./archive";
 import { overLimit } from "./limits";
 import { leaderboards, rateGame } from "./ratings";
 import { bearerToken, httpStatus, passkeyOrigin, roomCode, route } from "./routes";
+import { send } from "./sockets";
 import { getStats, listStats, refreshStats } from "./stats";
 
 interface Env {
@@ -87,7 +88,6 @@ const REPORT_RETRY_MS = 60 * 1000;
 
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 const newToken = () => crypto.randomUUID();
-const send = (ws: WebSocket, msg: ServerMessage) => ws.send(JSON.stringify(msg));
 const fail = (code: ErrorCode, message: string): ServerMessage => ({
   type: "error",
   code,

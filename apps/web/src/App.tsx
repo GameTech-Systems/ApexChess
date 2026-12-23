@@ -202,11 +202,7 @@ export function App({
 
   const goHome = (e?: MouseEvent) => {
     e?.preventDefault();
-    const online = mode === "online" && loadTicket(storage);
-    const warning = online
-      ? "Your online game keeps going while you are away. Go to the home page? You can rejoin from Play online."
-      : busy.current;
-    if (warning && !window.confirm(warning)) return;
+    if (busy.current && !window.confirm(busy.current)) return;
     clearHash();
     busy.current = undefined;
     setShared(undefined);
@@ -224,6 +220,9 @@ export function App({
     // `round` changes when Home starts everything over.
     [mode, round, storage],
   );
+  // A seat in an online game. Read after the game's page has closed: a finished game drops its ticket.
+  const [seat, setSeat] = useState(false);
+  useEffect(() => setSeat(!mode && Boolean(loadTicket(storage))), [mode, round, storage]);
   const mayReplace = () =>
     !loadGame(storage, ruleset) ||
     window.confirm("Start a new game? It replaces your unfinished game.");
@@ -237,7 +236,7 @@ export function App({
     [storage, mode, level],
   );
   const unfinished = [
-    ...(loadTicket(storage) && online
+    ...(seat && online
       ? [
           {
             label: "Return to your online game",
@@ -366,6 +365,7 @@ export function App({
         setup={setupChoice === "default" && !invite ? defaultSetup : undefined}
         invite={invite}
         onInviteDone={() => setInvite(undefined)}
+        onBusy={setBusy}
         onExit={() => {
           setInvite(undefined);
           setMode(undefined);
@@ -399,11 +399,7 @@ export function App({
   let page;
   // The tutorial ends in a game against the easiest computer, both sides in the default setup.
   const playFromTutorial = () => {
-    const warning =
-      mode === "online" && loadTicket(storage)
-        ? "Your online game keeps going while you are away. Start a computer game? You can rejoin from Play online."
-        : busy.current;
-    if (warning ? !window.confirm(warning) : !mayReplace()) return;
+    if (busy.current ? !window.confirm(busy.current) : !mayReplace()) return;
     clearHash();
     busy.current = undefined;
     setShared(undefined);

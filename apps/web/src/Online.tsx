@@ -65,6 +65,8 @@ interface Props {
   invite?: string;
   /** The invitation was used, or did not work out. */
   onInviteDone?: () => void;
+  /** Told while a seat is held in a game that goes on without the player (a reason), and when not. */
+  onBusy?: (why: string | undefined) => void;
   /** A setup chosen before arriving (the default setup from the home page): go straight to the lobby. */
   setup?: Pieces;
 }
@@ -78,6 +80,7 @@ export function Online({
   onEvent,
   invite,
   onInviteDone,
+  onBusy,
   setup: chosen,
 }: Props) {
   const [ticket, setTicket] = useState(() => loadTicket(store));
@@ -140,6 +143,7 @@ export function Online({
         ruleset={ruleset}
         presets={presets}
         store={store}
+        onBusy={onBusy}
         onAway={onExit}
         onLeave={(why, event, keepTicket) => {
           if (!keepTicket) clearTicket(store);
@@ -353,6 +357,7 @@ function OnlineRoom({
   ruleset,
   presets,
   store,
+  onBusy,
   onAway,
   onLeave,
 }: {
@@ -360,6 +365,7 @@ function OnlineRoom({
   ruleset: ResolvedRuleset;
   presets: Preset[];
   store: KeyValueStore;
+  onBusy?: (why: string | undefined) => void;
   /** Go to the home page and keep the seat. */
   onAway: () => void;
   /** `event` is the event to go back to after an event game. */
@@ -407,6 +413,16 @@ function OnlineRoom({
       socket.current?.close();
     };
   }, [ticket]);
+
+  const held = view !== undefined && view.phase !== "over";
+  useEffect(() => {
+    onBusy?.(
+      held
+        ? "Your online game goes on while you are away. Leave it for now? You can return to it from the home page."
+        : undefined,
+    );
+  }, [held, onBusy]);
+  useEffect(() => () => onBusy?.(undefined), [onBusy]);
 
   // Going elsewhere after the game is over gives up the seat: there is nothing to come back to.
   const over = useRef(false);
