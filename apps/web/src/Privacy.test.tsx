@@ -13,6 +13,13 @@ describe("Privacy screen", () => {
     expect(html).toContain("7 days");
   });
 
+  it("says that an unfinished local game and how a shared game ended are kept", () => {
+    const html = renderToStaticMarkup(<Privacy />);
+    expect(html).toContain("your unfinished game against the computer or on one screen");
+    expect(html).toContain("how the game ended");
+    expect(html).toContain("invitation link");
+  });
+
   it("describes the anonymous game archive and rate limiting", () => {
     const html = renderToStaticMarkup(<Privacy onClose={() => undefined} />);
     expect(html).toContain("Game archive");

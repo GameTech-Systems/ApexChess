@@ -11,6 +11,7 @@ import { Board } from "./Board";
 import { levels } from "./computer";
 import { promotionChoices, targetsFrom } from "./hotseat";
 import { PageHead } from "./Page";
+import { Promotion, type PendingPromotion } from "./Promotion";
 import type { KeyValueStore } from "./savedSetups";
 import { SetupBuilder } from "./SetupBuilder";
 import { emptySetup } from "./setupBuilder";
@@ -216,7 +217,7 @@ function MoveView({
   const start = useMemo(() => lessonPosition(ruleset, task), [ruleset, task]);
   const [played, setPlayed] = useState<Move>();
   const [selected, setSelected] = useState<string>();
-  const [pending, setPending] = useState<{ from: string; to: string; choices: string[] }>();
+  const [pending, setPending] = useState<PendingPromotion>();
   const pos = played ? makeMove(start, played) : start;
   const moves = useMemo(() => legalMoves(ruleset, start), [ruleset, start]);
   const targets = selected && !solved ? targetsFrom(moves, selected) : undefined;
@@ -235,8 +236,13 @@ function MoveView({
       report(true);
     } else report(false, `That move is legal, but not the one asked for. ${task.hint}`);
   };
+  const cancelPromotion = () => {
+    setSelected(undefined);
+    setPending(undefined);
+  };
   const onSquareClick = (sq: string) => {
-    if (solved || pending) return;
+    if (solved) return;
+    if (pending) return cancelPromotion();
     if (selected && targets?.has(sq)) {
       const choices = promotionChoices(moves, selected, sq);
       if (choices.length) return setPending({ from: selected, to: sq, choices });
@@ -261,23 +267,7 @@ function MoveView({
         onSquareClick={onSquareClick}
       />
       {pending && (
-        <div role="group" aria-label="Promote to" className="promo">
-          {pending.choices.map((piece) => (
-            <button
-              key={piece}
-              type="button"
-              onClick={() =>
-                attempt(
-                  moves.find(
-                    (m) => m.from === pending.from && m.to === pending.to && m.promotion === piece,
-                  )!,
-                )
-              }
-            >
-              {piece}
-            </button>
-          ))}
-        </div>
+        <Promotion pending={pending} moves={moves} onChoose={attempt} onCancel={cancelPromotion} />
       )}
       {!solved && !pending && (
         <p className="hint">

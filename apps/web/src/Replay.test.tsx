@@ -1,6 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { addMove, catalog, legalMoves, newRecord, replay, resolveRuleset } from "@apexchess/engine";
+import {
+  addMove,
+  catalog,
+  legalMoves,
+  newRecord,
+  replay,
+  resolveRuleset,
+  type Ending,
+} from "@apexchess/engine";
 import { Replay } from "./Replay";
 
 const ruleset = resolveRuleset(catalog, "standard");
@@ -14,6 +22,16 @@ describe("Replay", () => {
     const html = renderToStaticMarkup(<Replay ruleset={ruleset} record={rec} onClose={() => {}} />);
     expect(html).toContain("Move 0 of 3");
     for (const m of rec.moves) expect(html).toContain(m);
+  });
+
+  it("says at the end how the game was decided off the board", () => {
+    const start = newRecord(ruleset, d, d);
+    const html = (ending?: Ending) =>
+      renderToStaticMarkup(
+        <Replay ruleset={ruleset} record={start} ending={ending} onClose={() => {}} />,
+      );
+    expect(html({ status: "resigned", winner: "dark" })).toContain("Light resigned. Dark wins.");
+    expect(html()).not.toContain("wins");
   });
 
   const rec = () => {

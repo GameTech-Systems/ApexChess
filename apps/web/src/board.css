@@ -282,6 +282,25 @@ input[type="radio"] {
 .option input {
   margin-top: 0.2rem;
 }
+.unfinished {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+.unfinished button {
+  text-align: left;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+}
+.unfinished strong,
+.unfinished small {
+  display: block;
+}
+.unfinished small {
+  color: #d5dcea;
+  font-size: 0.9rem;
+}
 .option.off {
   opacity: 0.6;
   cursor: not-allowed;
@@ -739,17 +758,33 @@ main.page > .event {
 .moves-empty {
   color: var(--muted);
 }
-.clocks {
+.last-move {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.player-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 36rem;
+  min-height: 36px;
+  margin: 0.25rem auto;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.player-bar [role="timer"] {
+  font-size: 1.35rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.clocks p {
-  margin: 0.25rem 0;
+.player-bar.running {
+  background: var(--brass-soft);
+  border-color: var(--brass);
 }
-.clocks .running {
-  font-weight: bold;
+.leave p {
+  margin: 0 0 0.6rem;
 }
 @media (min-width: 960px) {
   main.game {

@@ -8,6 +8,7 @@ import {
   type ServerMessage,
   type Ticket,
 } from "@apexchess/online";
+import { drawText } from "./ending";
 import type { KeyValueStore } from "./savedSetups";
 
 const KEY = "apexchess.online.v1";
@@ -36,6 +37,20 @@ function write(store: KeyValueStore, value: string): void {
 export const saveTicket = (store: KeyValueStore, ticket: Ticket) =>
   write(store, JSON.stringify(ticket));
 export const clearTicket = (store: KeyValueStore) => write(store, "");
+
+/**
+ * An invitation to a private room, `#room=CODE`. A fragment, so the browser never sends it to a
+ * server. Same alphabet as the codes the server makes: no 0, O, 1, I, or L.
+ */
+export const roomLink = (code: string) => `#room=${code}`;
+const ROOM_HASH = /^#room=([2-9A-HJKMNP-Z]{6})$/i;
+
+export function parseRoomHash(hash: string): string | undefined {
+  return ROOM_HASH.exec(hash)?.[1]?.toUpperCase();
+}
+
+export const turnTitle = (over: boolean, yourTurn: boolean) =>
+  `${over ? "Game over" : yourTurn ? "Your move" : "Opponent's move"} | Apex Chess`;
 
 const TC_KEY = "apexchess.timeControl.v1";
 
@@ -129,10 +144,7 @@ export async function requestTicket(
 }
 
 export function endText(end: End, you: Side): string {
-  if (end.status === "draw" && (end.reason === "time" || end.reason === "abandoned"))
-    return `Draw: ${end.reason === "time" ? "time ran out" : "a player left"}, but the other side could not checkmate.`;
-  if (end.status === "draw")
-    return `Draw by ${end.reason === "moveRule" ? "the fifty-move rule" : end.reason === "insufficientMaterial" ? "insufficient material" : end.reason}.`;
+  if (end.status === "draw") return drawText(end);
   if (end.status === "resigned")
     return end.winner === you ? "Your opponent resigned. You win." : "You resigned.";
   if (end.status === "time")

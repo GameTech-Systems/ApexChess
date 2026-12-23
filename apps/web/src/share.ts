@@ -4,9 +4,10 @@ import {
   encodeSetup,
   replay,
   toPgn,
-  parsePgn,
+  parsePgnGame,
   resolveRuleset,
   checkSetup,
+  type Ending,
   type GameRecord,
   type Pieces,
   type ResolvedRuleset,
@@ -14,11 +15,17 @@ import {
 
 /**
  * Share links live in the URL fragment, which the browser never sends to a server. They hold a
- * ruleset id and version, setups, and moves only: no names, tokens, or room codes.
+ * ruleset id and version, setups, moves, and how the game ended: no names, tokens, or room codes.
  */
 export type Shared =
   | { kind: "setup"; pieces: Pieces }
-  | { kind: "game"; record: GameRecord; ruleset: ResolvedRuleset };
+  | {
+      kind: "game";
+      record: GameRecord;
+      ruleset: ResolvedRuleset;
+      /** How it ended, when the moves do not show it (a resignation, time, an agreed draw). */
+      ending?: Ending;
+    };
 
 const b64 = {
   to: (text: string) => btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
@@ -29,7 +36,23 @@ export function setupLink(ruleset: ResolvedRuleset, pieces: Pieces): string {
   return "#setup=" + encodeURIComponent(encodeSetup(ruleset, pieces));
 }
 
-export function gameLink(ruleset: ResolvedRuleset, record: GameRecord): string {
+const ENDINGS = new Map<string, Ending>([
+  ...(["resigned", "time", "abandoned"] as const).flatMap((status) =>
+    (["light", "dark"] as const).map((winner): [string, Ending] => [
+      `${status}.${winner}`,
+      { status, winner },
+    ]),
+  ),
+  ...(["agreement", "time", "abandoned"] as const).map((reason): [string, Ending] => [
+    `draw.${reason}`,
+    { status: "draw", reason },
+  ]),
+]);
+
+const endingCode = (e: Ending) => `${e.status}.${e.status === "draw" ? e.reason : e.winner}`;
+
+/** `ending` adds a last field only when given, so other links stay as they were. */
+export function gameLink(ruleset: ResolvedRuleset, record: GameRecord, ending?: Ending): string {
   const { light, dark } = record.setups;
   const text = [
     record.ruleset.id,
@@ -37,6 +60,7 @@ export function gameLink(ruleset: ResolvedRuleset, record: GameRecord): string {
     encodeSetup(ruleset, light),
     encodeSetup(ruleset, dark),
     record.moves.join(" "),
+    ...(ending ? [endingCode(ending)] : []),
   ].join("|");
   return "#game=" + b64.to(text);
 }
@@ -54,7 +78,9 @@ export function parseShare(ruleset: ResolvedRuleset, hash: string): Shared | und
     }
     if (hash.startsWith("#game=")) {
       const parts = b64.from(hash.slice(6)).split("|");
-      if (parts.length !== 5) return undefined;
+      if (parts.length !== 5 && parts.length !== 6) return undefined;
+      const ending = parts[5] === undefined ? undefined : ENDINGS.get(parts[5]);
+      if (parts.length === 6 && !ending) return undefined;
       const [id, version, light, dark, moves] = parts as [string, string, string, string, string];
       const played = resolveRuleset(catalog, id, version); // throws on an unknown id or version
       const record: GameRecord = {
@@ -63,7 +89,7 @@ export function parseShare(ruleset: ResolvedRuleset, hash: string): Shared | und
         moves: moves ? moves.split(" ") : [],
       };
       replay(played, record); // throws on an illegal move
-      return { kind: "game", record, ruleset: played };
+      return { kind: "game", record, ruleset: played, ...(ending && { ending }) };
     }
   } catch {
     return undefined;
@@ -96,7 +122,7 @@ export function importPgn(text: string): PgnImport {
     return { ok: false, error: "This game uses a ruleset version this app does not know." };
   }
   try {
-    return { ok: true, shared: { kind: "game", record: parsePgn(ruleset, text), ruleset } };
+    return { ok: true, shared: { kind: "game", ...parsePgnGame(ruleset, text), ruleset } };
   } catch (e) {
     const why = e instanceof Error ? e.message : "";
     return {
@@ -132,9 +158,9 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Save a finished or ongoing game as a .pgn file (tag names are provisional, D25). */
-export function downloadPgn(ruleset: ResolvedRuleset, record: GameRecord): void {
+export function downloadPgn(ruleset: ResolvedRuleset, record: GameRecord, ending?: Ending): void {
   const url = URL.createObjectURL(
-    new Blob([toPgn(ruleset, record)], { type: "application/x-chess-pgn" }),
+    new Blob([toPgn(ruleset, record, ending)], { type: "application/x-chess-pgn" }),
   );
   const link = document.createElement("a");
   link.href = url;

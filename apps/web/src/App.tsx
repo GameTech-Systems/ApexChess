@@ -2,13 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { CONTACT_EMAIL } from "./contact";
 import { FEEDBACK_URL } from "./beta";
 import {
-  addMove,
   catalog,
   chooseSetup,
   inCheck,
   legalMoves,
   newRecord,
-  replay,
   resolveRuleset,
   result,
   seededRandom,
@@ -17,17 +15,23 @@ import {
   type Move,
   type Side,
 } from "@apexchess/engine";
+import { follow } from "@apexchess/online";
 import { About } from "./About";
 import { Account } from "./Account";
 import { Board } from "./Board";
+import { BoardOptions, useMoveSound } from "./BoardOptions";
+import { outcomeText, sideName } from "./ending";
 import { Events } from "./Event";
 import { parseEventHash } from "./event";
 import { Home, type Opponent, type Panel, type SetupChoice } from "./Home";
 import { Logo } from "./Logo";
 import { MoveList } from "./MoveList";
+import { advance, lastMoveText, moveSquares } from "./moves";
 import { useOnline } from "./offline";
 import { Online } from "./Online";
-import { loadTicket, saveTicket } from "./online";
+import { loadTicket, parseRoomHash, saveTicket } from "./online";
+import { Promotion, type PendingPromotion } from "./Promotion";
+import { clearGame, loadGame, saveGame } from "./savedGame";
 import type { KeyValueStore } from "./savedSetups";
 import { Privacy } from "./Privacy";
 import { type Resume } from "./playOn";
@@ -41,7 +45,7 @@ import { Stats } from "./Stats";
 import { Terms } from "./Terms";
 import { Tutorial } from "./Tutorial";
 import { EASIEST_LEVEL } from "./tutorial";
-import { piecesInDanger, playSound, undoMoves } from "./playAids";
+import { piecesInDanger, undoMoves } from "./playAids";
 import { SetupBuilder } from "./SetupBuilder";
 import { DEFAULT_LEVEL, levels, thinkMove, type Level } from "./computer";
 import { seatOf, setupsForGame } from "./seats";
@@ -78,12 +82,6 @@ const NAV: [Route, string][] = [
 const SOURCE_URL = "https://github.com/GameTech-Systems/ApexChess";
 const LICENSES_URL = "/third-party-licenses.txt";
 
-function describe(res: ReturnType<typeof result>): string {
-  if (res.status === "checkmate") return `Checkmate. ${res.winner} wins.`;
-  if (res.status === "draw") return `Draw by ${res.reason}.`;
-  return "";
-}
-
 /** Seeds differ per game; the engine stays deterministic for a given seed. */
 const newRandom = () => seededRandom(Math.floor(Math.random() * 2 ** 32));
 
@@ -99,9 +97,13 @@ export function App({
   initialSetup?: SetupChoice;
   storage?: KeyValueStore;
 }) {
+  // An invitation to a private room (`#room=CODE`): lock a setup, then join it.
+  const [invite, setInvite] = useState(() =>
+    typeof window === "undefined" ? undefined : parseRoomHash(window.location.hash),
+  );
   // A saved room ticket means a game in progress: go straight back to it.
   const [mode, setMode] = useState(
-    () => initialMode ?? (loadTicket(storage) ? "online" : undefined),
+    () => initialMode ?? (loadTicket(storage) || invite ? "online" : undefined),
   );
   const [setupChoice, setSetupChoice] = useState<SetupChoice>(initialSetup);
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
@@ -131,7 +133,7 @@ export function App({
   });
   const clearHash = () => {
     if (window.location.hash)
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+      history.replaceState(history.state, "", window.location.pathname + window.location.search);
   };
   const closeShared = () => {
     clearHash();
@@ -146,18 +148,49 @@ export function App({
   // (popstate) puts the matching page on screen again.
   const route: Route | undefined =
     panel ?? (events && !shared && !mode ? "tournaments" : undefined);
+  // A game has its own history entry (marked `game`), so Back leaves the game, not the site.
+  const playing = useRef(false);
+  playing.current = Boolean(mode);
+  useEffect(() => {
+    if (parseRoomHash(window.location.hash)) clearHash(); // read already; Back must not invite again
+  }, []);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const path = route ? ROUTE_PATHS[route] : "/";
     if (window.location.pathname !== path)
-      history.pushState(null, "", path + window.location.search + window.location.hash);
+      history.pushState(
+        playing.current ? { game: true } : null,
+        "",
+        path + window.location.search + window.location.hash,
+      );
     const meta = ROUTE_TITLES[route ?? "home"];
     document.title = meta.title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", meta.description);
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", SITE + path);
   }, [route]);
   useEffect(() => {
+    if (mode && !history.state?.game) history.pushState({ game: true }, "", window.location.href);
+  }, [mode]);
+  useEffect(() => {
     const onPop = () => {
+      if (window.location.hash === "#content") return; // the skip link, not a page
+      const room = parseRoomHash(window.location.hash);
+      if (room) {
+        clearHash();
+        setInvite(room);
+        setPanels([]);
+        setShared(undefined);
+        setEvents(undefined);
+        setMode("online");
+        setRound((n) => n + 1);
+        return;
+      }
+      if (!history.state?.game) {
+        // Out of the game: it stays on this device (or the server) to carry on from the home page.
+        setMode(undefined);
+        setResume(undefined);
+        setInvite(undefined);
+      }
       const r = routeOf(window.location.pathname);
       setPanels(r && r !== "tournaments" ? [r] : []);
       if (r === "tournaments") setEvents((e) => e ?? {});
@@ -181,8 +214,53 @@ export function App({
     setPanels([]);
     setMode(undefined);
     setResume(undefined);
+    setInvite(undefined);
     setRound((n) => n + 1);
   };
+
+  // The game against the computer or on one screen is kept here until it ends or another starts.
+  const kept = useMemo(
+    () => (mode ? undefined : loadGame(storage, ruleset)),
+    // `round` changes when Home starts everything over.
+    [mode, round, storage],
+  );
+  const mayReplace = () =>
+    !loadGame(storage, ruleset) ||
+    window.confirm("Start a new game? It replaces your unfinished game.");
+  const keep = useCallback(
+    (r: Resume | undefined) => {
+      if (r && (mode === "computer" || mode === "hotseat"))
+        return saveGame(storage, { opponent: mode, level, resume: r });
+      clearGame(storage);
+      return true;
+    },
+    [storage, mode, level],
+  );
+  const unfinished = [
+    ...(loadTicket(storage) && online
+      ? [
+          {
+            label: "Return to your online game",
+            note: "Your seat is kept.",
+            onClick: () => setMode("online"),
+          },
+        ]
+      : []),
+    ...(kept
+      ? [
+          {
+            label: "Continue your game",
+            note: `${kept.opponent === "computer" ? `Against the computer (${levels[kept.level].label})` : "Two players, one screen"}, ${kept.resume.record.moves.length} moves played.`,
+            onClick: () => {
+              setResume(kept.resume);
+              setSetupChoice("custom");
+              setLevel(kept.level);
+              setMode(kept.opponent);
+            },
+          },
+        ]
+      : []),
+  ];
 
   // Open a page from the site menu: it replaces whatever page is open, and leaves any game as is.
   const go = (r: Route) => {
@@ -210,10 +288,12 @@ export function App({
         <Replay
           ruleset={shared.ruleset}
           record={shared.record}
+          ending={shared.ending}
           onClose={closeShared}
           playOn={{
             live: ruleset,
             start: (r, opponent, lvl) => {
+              if (!mayReplace()) return;
               clearHash();
               setShared(undefined);
               setEvents(undefined);
@@ -262,7 +342,9 @@ export function App({
         <Home
           ruleset={ruleset}
           initialLevel={level}
+          unfinished={unfinished}
           onStart={(opponent, setup, lvl) => {
+            if (opponent !== "online" && !mayReplace()) return;
             setResume(undefined);
             setSetupChoice(setup);
             setLevel(lvl);
@@ -281,8 +363,13 @@ export function App({
         ruleset={ruleset}
         presets={presets}
         store={storage}
-        setup={setupChoice === "default" ? defaultSetup : undefined}
-        onExit={() => setMode(undefined)}
+        setup={setupChoice === "default" && !invite ? defaultSetup : undefined}
+        invite={invite}
+        onInviteDone={() => setInvite(undefined)}
+        onExit={() => {
+          setInvite(undefined);
+          setMode(undefined);
+        }}
         onEvent={(code) => {
           setMode(undefined);
           setEvents({ code });
@@ -298,9 +385,15 @@ export function App({
           resume={resume}
           onChangeSetups={() => setMode(undefined)}
           onBusy={setBusy}
+          onKeep={keep}
         />
       ) : (
-        <HotSeat useDefault={setupChoice === "default"} resume={resume} onBusy={setBusy} />
+        <HotSeat
+          useDefault={setupChoice === "default"}
+          resume={resume}
+          onBusy={setBusy}
+          onKeep={keep}
+        />
       );
 
   let page;
@@ -310,7 +403,7 @@ export function App({
       mode === "online" && loadTicket(storage)
         ? "Your online game keeps going while you are away. Start a computer game? You can rejoin from Play online."
         : busy.current;
-    if (warning && !window.confirm(warning)) return;
+    if (warning ? !window.confirm(warning) : !mayReplace()) return;
     clearHash();
     busy.current = undefined;
     setShared(undefined);
@@ -417,12 +510,14 @@ function VsComputer({
   resume: resumeFrom,
   onChangeSetups,
   onBusy,
+  onKeep,
 }: {
   level: Level;
   useDefault?: boolean;
   resume?: Resume;
   onChangeSetups: () => void;
   onBusy?: (why: string | undefined) => void;
+  onKeep?: Keep;
 }) {
   const computerSetup = () =>
     chooseSetup(
@@ -464,6 +559,7 @@ function VsComputer({
       resume={resume}
       computer={level}
       onBusy={onBusy}
+      onKeep={onKeep}
     />
   );
 }
@@ -473,10 +569,12 @@ function HotSeat({
   useDefault,
   resume: resumeFrom,
   onBusy,
+  onKeep,
 }: {
   useDefault?: boolean;
   resume?: Resume;
   onBusy?: (why: string | undefined) => void;
+  onKeep?: Keep;
 }) {
   const [resume, setResume] = useState(resumeFrom);
   const [built, setBuilt] = useState<Pieces[]>(() =>
@@ -503,16 +601,20 @@ function HotSeat({
   }
   return (
     <Game
-      setups={[built[0]!, built[1]!]}
+      setups={built as [Pieces, Pieces]}
       resume={resume}
       onChangeSetups={() => {
         setResume(undefined);
         setBuilt([]);
       }}
       onBusy={onBusy}
+      onKeep={onKeep}
     />
   );
 }
+
+/** Keep an unfinished game on this device, or drop the kept one; false if the browser refuses. */
+type Keep = (game: Resume | undefined) => boolean;
 
 /** With `computer`, Player 2 is the computer at that level. */
 export function Game({
@@ -521,6 +623,7 @@ export function Game({
   computer,
   resume,
   onBusy,
+  onKeep,
 }: {
   setups: readonly [Pieces, Pieces];
   onChangeSetups: () => void;
@@ -529,6 +632,8 @@ export function Game({
   computer?: Level;
   /** Told when leaving would lose a game in progress (a reason), and when it would not. */
   onBusy?: (why: string | undefined) => void;
+  /** Called after every move, so a reload or Back does not lose the game. */
+  onKeep?: Keep;
 }) {
   // D15: players alternate sides on rematch; `games` counts finished-or-abandoned games.
   const [games, setGames] = useState(resume?.game ?? 0);
@@ -538,7 +643,7 @@ export function Game({
   };
   const [record, setRecord] = useState<GameRecord>(() => resume?.record ?? start(games));
   const [selected, setSelected] = useState<string>();
-  const [pending, setPending] = useState<{ from: string; to: string; choices: string[] }>();
+  const [pending, setPending] = useState<PendingPromotion>();
   const [dark, setDark] = useState<DarkSquareColor>(DEFAULT_DARK_SQUARE);
   const [flip, setFlip] = useState(true);
   const [showMoves, setShowMoves] = useState(true);
@@ -549,7 +654,7 @@ export function Game({
   const [copied, setCopied] = useState(false);
   const random = useMemo(newRandom, []);
 
-  const game = useMemo(() => replay(ruleset, record), [record]);
+  const game = useMemo(() => follow(ruleset, record), [record]);
   const res = result(ruleset, game);
   const pos = game.position;
   const moves = useMemo(() => legalMoves(ruleset, pos), [pos]);
@@ -562,8 +667,7 @@ export function Game({
     () => (showDanger ? piecesInDanger(ruleset, pos, view) : undefined),
     [showDanger, pos, view],
   );
-  const last = record.moves.at(-1);
-  const lastMove = last ? [last.slice(0, 2), last.slice(3, 5)] : undefined;
+  const lastMove = moveSquares(record.moves.at(-1));
   const checked = inCheck(ruleset, pos)
     ? Object.entries(pos.squares).find(
         ([, p]) => p.side === pos.turn && ruleset.pieces.pieces[p.piece]?.royal,
@@ -571,7 +675,7 @@ export function Game({
     : undefined;
 
   const commit = (move: Move) => {
-    setRecord(addMove(ruleset, record, move));
+    setRecord(advance(ruleset, record, move));
     setSelected(undefined);
     setPending(undefined);
   };
@@ -579,18 +683,14 @@ export function Game({
   const moveCount = record.moves.length;
   const inProgress = moveCount > 0 && !over;
   useEffect(() => {
-    onBusy?.(inProgress ? "Leave this game? It is not saved." : undefined);
-  }, [inProgress, onBusy]);
+    const kept = onKeep?.(
+      inProgress ? { record, setups: [setups[0], setups[1]], game: games } : undefined,
+    );
+    onBusy?.(inProgress && !kept ? "Leave this game? It is not saved." : undefined);
+  }, [inProgress, record, setups, games, onKeep, onBusy]);
   useEffect(() => () => onBusy?.(undefined), [onBusy]);
 
-  const lastCapture = useRef(false);
-  lastCapture.current = Object.keys(pos.squares).length < 32;
-  const prevCount = useRef(moveCount);
-  useEffect(() => {
-    if (sound && moveCount > prevCount.current)
-      playSound(over ? "end" : lastCapture.current ? "capture" : "move");
-    prevCount.current = moveCount;
-  }, [moveCount, sound, over]);
+  useMoveSound(record.moves, over, sound);
 
   // The search runs in a Web Worker; the short delay lets the player's move show first.
   useEffect(() => {
@@ -602,7 +702,7 @@ export function Game({
       const thinking = thinkMove({ ruleset, game, level: computer!, seed });
       cancel = thinking.cancel;
       void thinking.move.then((move) => {
-        if (live && move) setRecord((r) => addMove(ruleset, r, move));
+        if (live && move) setRecord((r) => advance(ruleset, r, move));
       });
     }, 250);
     return () => {
@@ -612,8 +712,14 @@ export function Game({
     };
   }, [computerTurn, game, computer, random]);
 
+  const cancelPromotion = () => {
+    setSelected(undefined);
+    setPending(undefined);
+  };
+
   const onSquareClick = (square: string) => {
-    if (over || pending || computerTurn) return;
+    if (over || computerTurn) return;
+    if (pending) return cancelPromotion();
     if (selected && targets?.has(square)) {
       const choices = promotionChoices(moves, selected, square);
       if (choices.length) return setPending({ from: selected, to: square, choices });
@@ -631,6 +737,7 @@ export function Game({
   };
 
   const rematch = () => {
+    if (inProgress && !window.confirm("Restart this game? Its moves will be lost.")) return;
     const next = over ? games + 1 : games;
     setRecord(start(next));
     setGames(next);
@@ -669,8 +776,9 @@ export function Game({
       <div className="game-side">
         <p role="status" className="status">
           {over
-            ? describe(res)
-            : `${pos.turn} to move${checked ? " (check)" : ""}${computerTurn ? ", computer thinking" : ""}`}
+            ? outcomeText(res)
+            : `${sideName(pos.turn)} to move${checked ? " (check)" : ""}${computerTurn ? ", computer thinking" : ""}.`}{" "}
+          <span className="last-move">{lastMoveText(record.moves, ruleset.firstToMove)}</span>
         </p>
         <p className="seats">
           {computer
@@ -678,24 +786,7 @@ export function Game({
             : `Player 1 plays ${seatOf(0, games)}, Player 2 plays ${seatOf(1, games)}.`}
         </p>
         {pending && (
-          <div role="group" aria-label="Promote to" className="promo">
-            {pending.choices.map((piece) => (
-              <button
-                key={piece}
-                type="button"
-                onClick={() =>
-                  commit(
-                    moves.find(
-                      (m) =>
-                        m.from === pending.from && m.to === pending.to && m.promotion === piece,
-                    )!,
-                  )
-                }
-              >
-                {piece}
-              </button>
-            ))}
-          </div>
+          <Promotion pending={pending} moves={moves} onChoose={commit} onCancel={cancelPromotion} />
         )}
         <div className="controls">
           <button type="button" onClick={rematch}>
@@ -704,7 +795,16 @@ export function Game({
           <button type="button" onClick={undo} disabled={record.moves.length === 0 || computerTurn}>
             Undo
           </button>
-          <button type="button" onClick={onChangeSetups}>
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                !inProgress ||
+                window.confirm("Set up a new game? It replaces this one once it starts.")
+              )
+                onChangeSetups();
+            }}
+          >
             New setups
           </button>
           <button type="button" onClick={() => setShowRules(true)}>
@@ -754,20 +854,7 @@ export function Game({
             />{" "}
             Show pieces in danger
           </label>
-          <label>
-            <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />{" "}
-            Sound
-          </label>
-          <label>
-            Dark squares{" "}
-            <select value={dark} onChange={(e) => setDark(e.target.value as DarkSquareColor)}>
-              {Object.keys(darkSquareColors).map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <BoardOptions sound={sound} onSound={setSound} dark={dark} onDark={setDark} />
         </div>
         <h2 className="moves-title">Moves</h2>
         <MoveList moves={record.moves} first={ruleset.firstToMove} />

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import sample from "../test/fixtures/sample-game.json";
 import { catalog } from "./catalog";
 import { legalMoves, result } from "./game";
-import { parsePgn, toPgn } from "./pgn";
+import { parsePgn, parsePgnGame, toPgn, type Ending } from "./pgn";
 import { addMove, newRecord, replay, type GameRecord } from "./record";
 import { resolveRuleset } from "./rules";
 
@@ -54,6 +54,35 @@ describe("PGN export", () => {
     expect(text).toContain(`[Result "${tag}"]`);
     expect(text.trim().endsWith(tag)).toBe(true);
     expect(parsePgn(played, text).moves).toEqual(rec.moves);
+  });
+
+  it("records an ending the moves do not show, and reads it back", () => {
+    const cases: [Ending, string, string][] = [
+      [{ status: "resigned", winner: "dark" }, "0-1", "normal"],
+      [{ status: "time", winner: "light" }, "1-0", "time forfeit"],
+      [{ status: "abandoned", winner: "dark" }, "0-1", "abandoned"],
+      [{ status: "draw", reason: "agreement" }, "1/2-1/2", "normal"],
+      [{ status: "draw", reason: "time" }, "1/2-1/2", "time forfeit"],
+      [{ status: "draw", reason: "abandoned" }, "1/2-1/2", "abandoned"],
+    ];
+    const rec = play(3);
+    for (const [ending, token, why] of cases) {
+      const text = toPgn(ruleset, rec, ending);
+      expect(text).toContain(`[Result "${token}"]`);
+      expect(text).toContain(`[Termination "${why}"]`);
+      expect(text.trim().endsWith(token)).toBe(true);
+      expect(parsePgnGame(ruleset, text)).toEqual({ record: rec, ending });
+    }
+  });
+
+  it("gives no ending for an unfinished game, and lets the board decide a finished one", () => {
+    expect(parsePgnGame(ruleset, toPgn(ruleset, play(3))).ending).toBeUndefined();
+    expect(toPgn(ruleset, play(3))).not.toContain("Termination");
+    const rec = sample as unknown as GameRecord;
+    const played = resolveRuleset(catalog, rec.ruleset.id, rec.ruleset.version);
+    const text = toPgn(played, rec, { status: "draw", reason: "agreement" });
+    expect(text).toBe(toPgn(played, rec));
+    expect(parsePgnGame(played, text).ending).toBeUndefined();
   });
 
   it("numbers dark-first rulesets from the first mover", () => {

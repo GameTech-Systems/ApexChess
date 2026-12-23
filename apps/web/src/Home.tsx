@@ -29,6 +29,7 @@ export function Home({
   onImport,
   initialLevel = DEFAULT_LEVEL,
   online = true,
+  unfinished = [],
 }: {
   ruleset: ResolvedRuleset;
   onStart: (opponent: Opponent, setup: SetupChoice, level: Level) => void;
@@ -39,6 +40,8 @@ export function Home({
   initialLevel?: Level;
   /** False while the device has no connection: online-only choices are disabled (D24). */
   online?: boolean;
+  /** Games on this device that can be carried on. */
+  unfinished?: { label: string; note: string; onClick: () => void }[];
 }) {
   const [chosen, setOpponent] = useState<Opponent>("computer");
   const opponent = !online && chosen === "online" ? "computer" : chosen;
@@ -46,6 +49,16 @@ export function Home({
 
   return (
     <div className="home">
+      {unfinished.length > 0 && (
+        <section className="unfinished" aria-label="Unfinished games">
+          {unfinished.map((g) => (
+            <button key={g.label} type="button" className="primary" onClick={g.onClick}>
+              <strong>{g.label}</strong>
+              <small>{g.note}</small>
+            </button>
+          ))}
+        </section>
+      )}
       <HomeHero ruleset={ruleset} />
 
       <section className="start" aria-labelledby="start-title">

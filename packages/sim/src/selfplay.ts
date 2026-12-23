@@ -6,6 +6,7 @@ import {
   newGame,
   newRecord,
   play,
+  randomSetup,
   result,
   seededRandom,
   startPosition,
@@ -15,7 +16,6 @@ import {
   type ResolvedRuleset,
   type Result,
 } from "@apexchess/engine";
-import { randomSetup } from "./setups";
 
 export interface Bot {
   depth: number;

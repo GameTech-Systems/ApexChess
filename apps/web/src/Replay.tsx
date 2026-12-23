@@ -1,25 +1,30 @@
 import { useMemo, useState } from "react";
 import {
-  replay,
   result,
+  type Ending,
   type GameRecord,
   type ResolvedRuleset,
   type Side,
 } from "@apexchess/engine";
 import { Board } from "./Board";
 import { DEFAULT_LEVEL, levels, type Level } from "./computer";
+import { outcomeText } from "./ending";
 import { MoveList } from "./MoveList";
+import { gameStates, moveSquares } from "./moves";
 import { canPlayOn, resumeFrom, type Resume } from "./playOn";
 
 /** Steps through a finished or shared game, move by move. */
 export function Replay({
   ruleset,
   record,
+  ending,
   onClose,
   playOn,
 }: {
   ruleset: ResolvedRuleset;
   record: GameRecord;
+  /** How it ended, when the moves do not show it. */
+  ending?: Ending;
   onClose: () => void;
   /** With this, an imported or shared game can be carried on from the move shown (live ruleset only). */
   playOn?: {
@@ -32,12 +37,10 @@ export function Replay({
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
   const [view, setView] = useState<Side>("light");
   const total = record.moves.length;
-  const shown = useMemo(
-    () => replay(ruleset, { ...record, moves: record.moves.slice(0, step) }),
-    [ruleset, record, step],
-  );
+  const states = useMemo(() => gameStates(ruleset, record), [ruleset, record]);
+  const shown = states[step]!;
   const res = result(ruleset, shown);
-  const last = step > 0 ? record.moves[step - 1]! : undefined;
+  const end = step < total ? "" : outcomeText(res.status === "ongoing" && ending ? ending : res);
   return (
     <section aria-label="Replay">
       <h2>Replay</h2>
@@ -46,12 +49,11 @@ export function Replay({
         position={shown.position}
         view={view}
         pieceSet={ruleset.pieces}
-        lastMove={last ? [last.slice(0, 2), last.slice(3, 5)] : undefined}
+        lastMove={moveSquares(record.moves[step - 1])}
       />
       <p role="status" className="status">
         Move {step} of {total}
-        {step === total && res.status === "checkmate" ? `. Checkmate. ${res.winner} wins.` : ""}
-        {step === total && res.status === "draw" ? `. Draw by ${res.reason}.` : ""}
+        {end && `. ${end}`}
       </p>
       <div className="controls">
         <button type="button" onClick={() => setStep(0)} disabled={step === 0}>
@@ -73,7 +75,7 @@ export function Replay({
           Close
         </button>
       </div>
-      {playOn && canPlayOn(playOn.live, record, step) && (
+      {playOn && canPlayOn(playOn.live, record, step, shown) && (
         <section className="play-on" aria-label="Play on from here">
           <h3>Play on from here</h3>
           <p>

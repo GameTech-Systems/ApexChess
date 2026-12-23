@@ -18,10 +18,21 @@ import {
   type Ticket,
 } from "@apexchess/online";
 import { Board } from "./Board";
+import { BoardOptions, useMoveSound } from "./BoardOptions";
+import { offBoard } from "./ending";
 import { MoveList } from "./MoveList";
+import { lastMoveText, moveSquares } from "./moves";
+import { Promotion, type PendingPromotion } from "./Promotion";
+import { ROUTE_TITLES } from "./routes";
 import { copyText, downloadPgn, gameLink } from "./share";
 import { SetupBuilder, type Preset } from "./SetupBuilder";
-import { promotionChoices, targetsFrom } from "./hotseat";
+import {
+  DEFAULT_DARK_SQUARE,
+  darkSquareColors,
+  promotionChoices,
+  targetsFrom,
+  type DarkSquareColor,
+} from "./hotseat";
 import {
   apiUrl,
   clearTicket,
@@ -34,8 +45,10 @@ import {
   seekMessage,
   reconnectDelay,
   requestTicket,
+  roomLink,
   saveTicket,
   saveTimeControl,
+  turnTitle,
 } from "./online";
 import type { KeyValueStore } from "./savedSetups";
 import { loadSession } from "./account";
@@ -48,16 +61,78 @@ interface Props {
   onExit: () => void;
   /** Leaving an event game (D20) goes back to its event page. */
   onEvent?: (code: string) => void;
+  /** The code from an invitation link: locking a setup joins that private room. */
+  invite?: string;
+  /** The invitation was used, or did not work out. */
+  onInviteDone?: () => void;
   /** A setup chosen before arriving (the default setup from the home page): go straight to the lobby. */
   setup?: Pieces;
 }
 
 /** Online play: lock a setup (D13), find an opponent, play. A saved ticket rejoins the room after a reload. */
-export function Online({ ruleset, presets, store, onExit, onEvent, setup: chosen }: Props) {
+export function Online({
+  ruleset,
+  presets,
+  store,
+  onExit,
+  onEvent,
+  invite,
+  onInviteDone,
+  setup: chosen,
+}: Props) {
   const [ticket, setTicket] = useState(() => loadTicket(store));
   const [setup, setSetup] = useState<Pieces | undefined>(chosen);
   const [notice, setNotice] = useState<string>();
   const [tc, setTc] = useState(() => loadTimeControl(store));
+  const [joining, setJoining] = useState(false);
+  const take = (t: Ticket) => {
+    saveTicket(store, t);
+    setTicket(t);
+  };
+  const accept = (pieces: Pieces) => {
+    setJoining(true);
+    requestTicket(
+      fetch,
+      apiUrl(location, `/api/rooms/${invite}/join`),
+      lockFor(ruleset, pieces, tc),
+    )
+      .then(take)
+      .catch((e: Error) => {
+        // Say why in the lobby, with the setup still locked, so another way in is one tap away.
+        setNotice(`Could not join room ${invite}. ${e.message}`);
+        setSetup(pieces);
+      })
+      .finally(() => {
+        setJoining(false);
+        onInviteDone?.();
+      });
+  };
+  if (ticket && invite && invite !== ticket.room)
+    return (
+      <main className="page">
+        <section aria-label="Two rooms" className="form-page">
+          <h1>You are already in a game</h1>
+          <p>
+            You opened an invitation to room {invite}, but your seat in room {ticket.room} is still
+            kept.
+          </p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={onInviteDone}>
+              Return to room {ticket.room}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearTicket(store);
+                setTicket(undefined);
+              }}
+            >
+              Give up that seat and join room {invite}
+            </button>
+          </div>
+        </section>
+      </main>
+    );
   if (ticket)
     return (
       <OnlineRoom
@@ -65,25 +140,36 @@ export function Online({ ruleset, presets, store, onExit, onEvent, setup: chosen
         ruleset={ruleset}
         presets={presets}
         store={store}
-        onLeave={(why, event) => {
-          clearTicket(store);
+        onAway={onExit}
+        onLeave={(why, event, keepTicket) => {
+          if (!keepTicket) clearTicket(store);
           setTicket(undefined);
           if (event && onEvent) onEvent(event);
           else setNotice(why);
         }}
       />
     );
+  if (joining)
+    return (
+      <main>
+        <p role="status">Joining room {invite}…</p>
+      </main>
+    );
   if (!setup)
     return (
       <main>
         <SetupBuilder
           ruleset={ruleset}
-          title="Lock your setup for online play. Your opponent sees it only when the game starts."
-          hint={`A coin flip decides who plays light. If you draw dark, this same arrangement starts from ${ruleset.board.sides.dark.corner}.`}
+          title={
+            invite
+              ? `You are invited to room ${invite}. Lock your setup to join.`
+              : "Lock your setup for online play. Your opponent sees it only when the game starts."
+          }
+          hint={`${invite ? "Your opponent sees it only when the game starts. " : ""}A coin flip decides who plays light. If you draw dark, this same arrangement starts from ${ruleset.board.sides.dark.corner}.`}
           presets={presets}
           store={store}
-          onDone={setSetup}
-          doneLabel="Lock setup"
+          onDone={invite ? accept : setSetup}
+          doneLabel={invite ? `Lock setup and join room ${invite}` : "Lock setup"}
         />
         <button type="button" onClick={onExit}>
           Back
@@ -98,10 +184,7 @@ export function Online({ ruleset, presets, store, onExit, onEvent, setup: chosen
         setTc(id);
       }}
       notice={notice}
-      onTicket={(t) => {
-        saveTicket(store, t);
-        setTicket(t);
-      }}
+      onTicket={take}
       session={loadSession(store)?.token}
       onChangeSetup={() => setSetup(undefined)}
       onExit={onExit}
@@ -261,20 +344,26 @@ const FINAL: Record<number, string> = {
   4002: "This room has expired.",
 };
 
+/** The other tab or device still holds the seat, so this browser must not drop the ticket. */
+const SEAT_KEPT = 4001;
+
 /** Keeps a socket to the room open, reconnecting with backoff; the server resends the whole game. */
 function OnlineRoom({
   ticket,
   ruleset,
   presets,
   store,
+  onAway,
   onLeave,
 }: {
   ticket: Ticket;
   ruleset: ResolvedRuleset;
   presets: Preset[];
   store: KeyValueStore;
+  /** Go to the home page and keep the seat. */
+  onAway: () => void;
   /** `event` is the event to go back to after an event game. */
-  onLeave: (why?: string, event?: string) => void;
+  onLeave: (why?: string, event?: string, keepTicket?: boolean) => void;
 }) {
   const [view, setView] = useState<RoomView>();
   const [error, setError] = useState<string>();
@@ -307,7 +396,7 @@ function OnlineRoom({
         if (stopped) return;
         if (FINAL[e.code]) {
           stopped = true;
-          leave.current(FINAL[e.code]);
+          leave.current(FINAL[e.code], undefined, e.code === SEAT_KEPT);
         } else timer = setTimeout(open, reconnectDelay(attempt++));
       };
     };
@@ -318,6 +407,16 @@ function OnlineRoom({
       socket.current?.close();
     };
   }, [ticket]);
+
+  // Going elsewhere after the game is over gives up the seat: there is nothing to come back to.
+  const over = useRef(false);
+  over.current = view?.phase === "over";
+  useEffect(
+    () => () => {
+      if (over.current) clearTicket(store);
+    },
+    [store],
+  );
 
   const send = (msg: ClientMessage) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
@@ -345,6 +444,7 @@ function OnlineRoom({
           view={view}
           ruleset={ruleset}
           send={send}
+          onAway={onAway}
           onLeave={() => onLeave(undefined, view.event?.id)}
         />
       ) : null}
@@ -361,18 +461,29 @@ export function RoomWaiting({
   timeControl: string;
   onLeave: () => void;
 }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <main>
-      <section aria-label="Waiting for your opponent" className="controls">
+    <main className="page">
+      <section aria-label="Waiting for your opponent" className="form-page">
         <h1>Room {room}</h1>
+        <p role="status">Waiting for your opponent to join…</p>
         <p>
-          Give this code to your opponent. Both setups stay hidden until the game starts; then a
-          coin flip decides who plays light.
+          Send your opponent the invitation link, or give them the code {room}. Both setups stay
+          hidden until the game starts; then a coin flip decides who plays light.
         </p>
         <p>Time control: {tcLabel(timeControl)}.</p>
-        <button type="button" onClick={onLeave}>
-          Leave room
-        </button>
+        <div className="actions">
+          <button
+            type="button"
+            className="primary"
+            onClick={async () => setCopied(await copyText(`${location.origin}/${roomLink(room)}`))}
+          >
+            {copied ? "Link copied" : "Copy invitation link"}
+          </button>
+          <button type="button" onClick={onLeave}>
+            Leave room
+          </button>
+        </div>
       </section>
     </main>
   );
@@ -393,34 +504,35 @@ function useCountdown(view: RoomView): (ms: number, running: boolean) => number 
   return (ms, running) => (running ? ms - (now - received) : ms);
 }
 
-function Clocks({ view, side }: { view: RoomView; side: "light" | "dark" }) {
+/** One player's name, side and clock, above or below the board. */
+function PlayerBar({ view, side }: { view: RoomView; side: "light" | "dark" }) {
   const left = useCountdown(view);
-  const { clock, away } = view;
-  const opponent = side === "light" ? "dark" : "light";
+  const { clock } = view;
+  const running = clock?.running === side;
   return (
-    <div className="clocks" aria-label="Clocks">
-      <p>
-        Time control: {tcLabel(view.timeControl)}.{view.rated ? " Rated game." : ""}
-      </p>
-      {clock &&
-        (
-          [
-            ["Opponent", opponent],
-            ["You", side],
-          ] as const
-        ).map(([who, s]) => (
-          <p key={s} className={`clock-${s}${clock.running === s ? " running" : ""}`}>
-            {who}: <span role="timer">{clockText(left(clock[s], clock.running === s))}</span>
-          </p>
-        ))}
-      {away && (
-        <p role="alert">
-          {away.who === "opponent"
-            ? `Your opponent left. They lose in ${clockText(left(away.left, true))} unless they return.`
-            : `You were away. Stay connected: you lose in ${clockText(left(away.left, true))}.`}
-        </p>
-      )}
-    </div>
+    <p
+      className={`player-bar${clock ? ` clock-${side}` : ""}${running ? " running" : ""}`}
+      aria-label={side === view.side ? "You" : "Opponent"}
+    >
+      <span>
+        {side === view.side ? "You" : "Opponent"} ({side})
+      </span>
+      {clock && <span role="timer">{clockText(left(clock[side], running))}</span>}
+    </p>
+  );
+}
+
+/** Abandonment-only control: who is away, and how long before they lose. */
+function Away({ view }: { view: RoomView }) {
+  const left = useCountdown(view);
+  const { away } = view;
+  if (!away) return null;
+  return (
+    <p role="alert">
+      {away.who === "opponent"
+        ? `Your opponent left. They lose in ${clockText(left(away.left, true))} unless they return.`
+        : `You were away. Stay connected: you lose in ${clockText(left(away.left, true))}.`}
+    </p>
   );
 }
 
@@ -498,11 +610,15 @@ export function OnlineGame({
   view,
   ruleset,
   send,
+  onAway,
   onLeave,
 }: {
   view: RoomView;
   ruleset: ResolvedRuleset;
   send: (msg: ClientMessage) => void;
+  /** Go to the home page and keep the seat; Play online comes back to this game. */
+  onAway: () => void;
+  /** Give up the seat (once the game is over), or go back to the event. */
   onLeave: () => void;
 }) {
   const record = view.record!;
@@ -514,9 +630,12 @@ export function OnlineGame({
   const pos = game.position;
   const moves = useMemo(() => legalMoves(ruleset, pos), [ruleset, pos]);
   const [selected, setSelected] = useState<string>();
-  const [pending, setPending] = useState<{ from: string; to: string; choices: string[] }>();
+  const [pending, setPending] = useState<PendingPromotion>();
   const [showMoves, setShowMoves] = useState(true);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [dark, setDark] = useState<DarkSquareColor>(DEFAULT_DARK_SQUARE);
   useEffect(() => {
     setSelected(undefined);
     setPending(undefined);
@@ -526,8 +645,16 @@ export function OnlineGame({
   const over = view.phase === "over";
   const yourTurn = !over && pos.turn === side;
   const targets = selected && showMoves ? targetsFrom(moves, selected) : undefined;
-  const last = record.moves.at(-1);
-  const lastMove = last ? [last.slice(0, 2), last.slice(3, 5)] : undefined;
+  const lastMove = moveSquares(record.moves.at(-1));
+  const ending = offBoard(view.end);
+  useMoveSound(record.moves, over, sound);
+  useEffect(() => {
+    document.title = turnTitle(over, yourTurn);
+  }, [over, yourTurn]);
+  useEffect(() => {
+    const before = ROUTE_TITLES.home.title;
+    return () => void (document.title = before);
+  }, []);
   const checked = inCheck(ruleset, pos)
     ? Object.entries(pos.squares).find(
         ([, p]) => p.side === pos.turn && ruleset.pieces.pieces[p.piece]?.royal,
@@ -540,8 +667,14 @@ export function OnlineGame({
     setPending(undefined);
   };
 
+  const cancelPromotion = () => {
+    setSelected(undefined);
+    setPending(undefined);
+  };
+
   const onSquareClick = (square: string) => {
-    if (!yourTurn || pending) return;
+    if (!yourTurn) return;
+    if (pending) return cancelPromotion();
     if (selected && targetsFrom(moves, selected).has(square)) {
       const choices = promotionChoices(moves, selected, square);
       if (choices.length) return setPending({ from: selected, to: square, choices });
@@ -552,132 +685,165 @@ export function OnlineGame({
   };
 
   return (
-    <main>
-      <Board
-        board={ruleset.board}
-        position={pos}
-        view={side}
-        pieceSet={ruleset.pieces}
-        onSquareClick={onSquareClick}
-        selected={selected}
-        targets={targets}
-        lastMove={lastMove}
-        checked={checked}
-      />
-      <p role="status" className="status">
-        {view.end
-          ? endText(view.end, side)
-          : `${yourTurn ? "Your move" : "Your opponent's move"}${checked ? " (check)" : ""}.`}
-        {!view.opponentOnline &&
-          !over &&
-          (view.clock
-            ? " Your opponent is offline; their clock keeps running."
-            : timeControl(view.timeControl)?.kind === "abandonment"
-              ? ""
-              : " Your opponent is offline; the game waits for them.")}
-      </p>
-      <Clocks view={view} side={side} />
-      <p className="seats">
-        You play {side}.{" "}
-        {view.event
-          ? `Event ${view.event.id}, round ${view.event.round + 1}.`
-          : `Room ${view.room}, game ${view.game + 1}.`}
-      </p>
-      {pending && (
-        <div role="group" aria-label="Promote to" className="promo">
-          {pending.choices.map((piece) => (
-            <button
-              key={piece}
-              type="button"
-              onClick={() =>
-                commit(
-                  moves.find(
-                    (m) => m.from === pending.from && m.to === pending.to && m.promotion === piece,
-                  )!,
-                )
-              }
-            >
-              {piece}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="controls">
-        {over ? (
-          !view.event && (
+    <main className="game" style={{ "--sq-dark": darkSquareColors[dark] } as React.CSSProperties}>
+      <div>
+        <PlayerBar view={view} side={side === "light" ? "dark" : "light"} />
+        <Board
+          board={ruleset.board}
+          position={pos}
+          view={side}
+          pieceSet={ruleset.pieces}
+          onSquareClick={onSquareClick}
+          selected={selected}
+          targets={targets}
+          lastMove={lastMove}
+          checked={checked}
+        />
+        <PlayerBar view={view} side={side} />
+      </div>
+      <div className="game-side">
+        <p role="status" className="status">
+          {view.end
+            ? endText(view.end, side)
+            : `${yourTurn ? "Your move" : "Your opponent's move"}${checked ? " (check)" : ""}.`}{" "}
+          <span className="last-move">{lastMoveText(record.moves, ruleset.firstToMove)}</span>
+          {!view.opponentOnline &&
+            !over &&
+            (view.clock
+              ? " Your opponent is offline; their clock keeps running."
+              : timeControl(view.timeControl)?.kind === "abandonment"
+                ? ""
+                : " Your opponent is offline; the game waits for them.")}
+        </p>
+        <Away view={view} />
+        <p className="seats">
+          You play {side}. Time control: {tcLabel(view.timeControl)}.
+          {view.rated ? " Rated game." : ""}{" "}
+          {view.event
+            ? `Event ${view.event.id}, round ${view.event.round + 1}.`
+            : `Room ${view.room}, game ${view.game + 1}.`}
+        </p>
+        {pending && (
+          <Promotion pending={pending} moves={moves} onChoose={commit} onCancel={cancelPromotion} />
+        )}
+        <div className="controls">
+          {over ? (
+            !view.event && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => send({ type: "rematch" })}
+                  disabled={view.rematch.you}
+                >
+                  {view.rematch.you ? "Rematch asked" : "Rematch (you switch sides)"}
+                </button>
+                {view.rematch.opponent && !view.rematch.you && (
+                  <p>Your opponent wants a rematch.</p>
+                )}
+              </>
+            )
+          ) : (
             <>
+              {confirmResign ? (
+                <button type="button" onClick={() => send({ type: "resign" })}>
+                  Confirm: resign this game
+                </button>
+              ) : (
+                <button type="button" onClick={() => setConfirmResign(true)}>
+                  Resign
+                </button>
+              )}
+              {view.drawOffer === "opponent" ? (
+                <>
+                  <button type="button" onClick={() => send({ type: "offerDraw" })}>
+                    Accept draw
+                  </button>
+                  <button type="button" onClick={() => send({ type: "declineDraw" })}>
+                    Decline
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => send({ type: "offerDraw" })}
+                  disabled={view.drawOffer === "you"}
+                >
+                  {view.drawOffer === "you" ? "Draw offered" : "Offer a draw"}
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            disabled={!record.moves.length}
+            onClick={async () =>
+              setCopied(
+                await copyText(
+                  location.origin + location.pathname + gameLink(ruleset, record, ending),
+                ),
+              )
+            }
+          >
+            {copied ? "Link copied" : "Copy game link"}
+          </button>
+          <button
+            type="button"
+            disabled={!record.moves.length}
+            onClick={() => downloadPgn(ruleset, record, ending)}
+          >
+            Download PGN
+          </button>
+          {view.event || over ? (
+            <button type="button" onClick={onLeave}>
+              {view.event ? "Back to the event" : "Leave room"}
+            </button>
+          ) : (
+            !leaving && (
+              <button type="button" onClick={() => setLeaving(true)}>
+                Leave game
+              </button>
+            )
+          )}
+        </div>
+        {leaving && !over && !view.event && (
+          <div role="group" aria-label="Leave this game?" className="notice leave">
+            <p>
+              This game is still on. You can go to the home page and come back to your seat
+              {view.clock ? ", but your clock keeps running" : ""}. To end the game now, resign.
+            </p>
+            <div className="actions">
+              <button type="button" className="primary" onClick={onAway}>
+                Go to the home page
+              </button>
               <button
                 type="button"
-                onClick={() => send({ type: "rematch" })}
-                disabled={view.rematch.you}
+                onClick={() => {
+                  setLeaving(false);
+                  send({ type: "resign" });
+                }}
               >
-                {view.rematch.you ? "Rematch asked" : "Rematch (you switch sides)"}
-              </button>
-              {view.rematch.opponent && !view.rematch.you && <p>Your opponent wants a rematch.</p>}
-            </>
-          )
-        ) : (
-          <>
-            {confirmResign ? (
-              <button type="button" onClick={() => send({ type: "resign" })}>
-                Confirm: resign this game
-              </button>
-            ) : (
-              <button type="button" onClick={() => setConfirmResign(true)}>
                 Resign
               </button>
-            )}
-            {view.drawOffer === "opponent" ? (
-              <>
-                <button type="button" onClick={() => send({ type: "offerDraw" })}>
-                  Accept draw
-                </button>
-                <button type="button" onClick={() => send({ type: "declineDraw" })}>
-                  Decline
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => send({ type: "offerDraw" })}
-                disabled={view.drawOffer === "you"}
-              >
-                {view.drawOffer === "you" ? "Draw offered" : "Offer a draw"}
+              <button type="button" onClick={() => setLeaving(false)}>
+                Stay
               </button>
-            )}
-          </>
+            </div>
+          </div>
         )}
-        <button
-          type="button"
-          disabled={!record.moves.length}
-          onClick={async () =>
-            setCopied(
-              await copyText(location.origin + location.pathname + gameLink(ruleset, record)),
-            )
-          }
-        >
-          {copied ? "Link copied" : "Copy game link"}
-        </button>
-        <button
-          type="button"
-          disabled={!record.moves.length}
-          onClick={() => downloadPgn(ruleset, record)}
-        >
-          Download PGN
-        </button>
-        <button type="button" onClick={onLeave}>
-          {view.event ? "Back to the event" : "Leave room"}
-        </button>
-        <label>
-          <input
-            type="checkbox"
-            checked={showMoves}
-            onChange={(e) => setShowMoves(e.target.checked)}
-          />{" "}
-          Show legal moves
-        </label>
+        <div className="controls toggles">
+          <label>
+            <input
+              type="checkbox"
+              checked={showMoves}
+              onChange={(e) => setShowMoves(e.target.checked)}
+            />{" "}
+            Show legal moves
+          </label>
+          <BoardOptions sound={sound} onSound={setSound} dark={dark} onDark={setDark} />
+        </div>
+        <h2 className="moves-title">Moves</h2>
+        <MoveList moves={record.moves} first={ruleset.firstToMove} />
       </div>
-      <MoveList moves={record.moves} first={ruleset.firstToMove} />
     </main>
   );
 }
