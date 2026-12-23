@@ -16,10 +16,14 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Pinned: this tool runs with the deploy key, so a new release is taken on purpose, by a PR.
+      WRANGLER: wrangler@4.177.0
     steps:
+      # Only the steps that need the secrets get them, so no installed package or build step can read them.
       - name: Require the Cloudflare secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           missing=0
           for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
@@ -40,8 +44,14 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - name: Apply game archive migrations (D1)
-        run: pnpm dlx wrangler@4 d1 migrations apply apexchess-archive --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm dlx "$WRANGLER" d1 migrations apply apexchess-archive --remote
       - name: Deploy to Cloudflare Workers
-        run: pnpm dlx wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm dlx "$WRANGLER" deploy
       - name: Smoke test the live site
         run: node scripts/smoke.mjs https://apexchess.icu ${{ github.sha }}
