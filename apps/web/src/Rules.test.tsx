@@ -32,4 +32,14 @@ describe("Rules screen", () => {
     expect(html).toContain("c1 to h6");
     expect(html).toContain("at h1, dark at a8");
   });
+  it("says what a pawn captures on a far edge, how moves are written, and which draws are automatic", () => {
+    expect(html).toContain("it can also capture a piece standing in its way");
+    expect(html).toContain("How moves are written");
+    expect(html).toContain("e2xe3");
+    expect(html).toContain("nobody has to claim them");
+  });
+  it("says that bishops may share a color and that a first move can capture", () => {
+    expect(html).toContain("Both bishops may start on squares of the same color");
+    expect(html).toContain("a capture is often possible on the very first move");
+  });
 });

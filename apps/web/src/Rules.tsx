@@ -67,8 +67,10 @@ const PIECES: { id: string; name: string; text: (ctx: Ctx) => ReactNode }[] = [
         {twoStep ? " (two squares on its first move, if the way is clear)" : ""}. It never captures
         that way. It captures one square forward and to the side, onto either square that shares an
         edge with it (the ringed pieces). Along a far edge it walks the edge toward the
-        opponent&apos;s corner. Reaching the far corner ({lightPromotion} for light, {darkPromotion}{" "}
-        for dark), it becomes a queen, rook, bishop, or knight of your choice.
+        opponent&apos;s corner, and there it can also capture a piece standing in its way: the next
+        square along the edge is both its step and its capture. Reaching the far corner (
+        {lightPromotion} for light, {darkPromotion} for dark), it becomes a queen, rook, bishop, or
+        knight of your choice.
       </>
     ),
   },
@@ -186,7 +188,15 @@ export function Rules({
       <p>
         The game is a draw by stalemate (the player to move is not in check but has no legal move),
         threefold repetition of a position, {ruleset.draws.moveRule} moves by each side without a
-        capture or a pawn move, or when neither side has enough pieces left to checkmate.
+        capture or a pawn move, or when neither side has enough pieces left to checkmate. These
+        draws happen by themselves; nobody has to claim them. Online, players can also agree to a
+        draw.
+      </p>
+
+      <h2>How moves are written</h2>
+      <p>
+        Every move names both squares. <strong>e2-d3</strong> is a move from e2 to d3,{" "}
+        <strong>e2xe3</strong> captures on e3, and <strong>b8-a8=queen</strong> promotes to a queen.
       </p>
 
       <h2>What is different from regular chess</h2>
@@ -209,8 +219,10 @@ export function Rules({
         behind it are always full, and only {max === 1 ? "one piece" : `${max} pieces`} starts on
         the chord beyond it (
         {chordSpan(ruleset, "light", setup.constraints.beyondFrontChord.chords[0]!)} for light).
-        That piece can be anything but the king. Online, you see your opponent&apos;s arrangement
-        only when the game begins, and a coin flip decides who plays light.
+        That piece can be anything but the king. Both bishops may start on squares of the same
+        color. With custom setups a capture is often possible on the very first move, so look for
+        one before you play. Online, you see your opponent&apos;s arrangement only when the game
+        begins, and a coin flip decides who plays light.
       </p>
 
       <h2>The Elbow Room</h2>
