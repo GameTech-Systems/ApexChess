@@ -30,6 +30,8 @@ Third-party dependencies keep their own licenses.
     package brings @peculiar/asn1-*, @peculiar/x509, @peculiar/utils, @hexagon/base64,
     @levischuck/tiny-cbor, pvtsutils, pvutils, tsyringe (MIT), asn1js (BSD-3-Clause),
     reflect-metadata (Apache-2.0), and tslib (0BSD).
+  - @mdi/js (Apache-2.0): the chess figures on the board, from Material Design Icons by
+    Pictogrammers. They are not part of the reserved art above.
 
 The web build writes dist/third-party-licenses.txt (scripts/third-party-licenses.mjs) with the
 full license text and copyright notice of every package shipped to the browser, and every page
