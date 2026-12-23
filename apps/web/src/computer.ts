@@ -8,10 +8,15 @@ import {
   type ResolvedRuleset,
 } from "@apexchess/engine";
 
-/** Computer strengths: a random legal mover, then searches of growing depth (node caps keep moves quick). */
+/**
+ * Computer strengths: a random legal mover, then searches of growing depth (node caps keep moves
+ * quick). `slip` is the share of moves played at random instead, which fills the steps between depths.
+ */
 export const levels = {
   random: { label: "Random moves" },
+  beginner: { label: "Beginner", depth: 1, slip: 0.06 },
   easy: { label: "Easy", depth: 1 },
+  casual: { label: "Casual", depth: 2, slip: 0.04 },
   medium: { label: "Medium", depth: 2 },
   hard: { label: "Hard", depth: 4, maxNodes: 25000 },
 } as const;
@@ -31,10 +36,11 @@ export function computerMove(
 ): Move | undefined {
   const l = levels[level];
   if (!("depth" in l)) return randomMove(ruleset, game, random);
+  if ("slip" in l && random() < l.slip) return randomMove(ruleset, game, random);
   const own = "maxNodes" in l ? l.maxNodes : undefined;
   const cap = Math.min(own ?? Infinity, maxNodes ?? Infinity);
   return bestMove(ruleset, game, {
-    ...l,
+    depth: l.depth,
     random,
     ...(cap === Infinity ? {} : { maxNodes: cap }),
   });
