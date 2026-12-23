@@ -25,3 +25,8 @@ export function seek<T extends Seeker>(
 export function leave<T extends Seeker>(queue: readonly T[], ticket: string): T[] {
   return queue.filter((s) => s.ticket !== ticket);
 }
+
+/** The queue with a paired player back at the front, for when their game could not be opened. */
+export function giveBack<T extends Seeker>(queue: readonly T[], seeker: T): T[] {
+  return [seeker, ...leave(queue, seeker.ticket)];
+}

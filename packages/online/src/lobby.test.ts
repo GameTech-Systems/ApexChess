@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leave, seek, type Seeker } from "./lobby";
+import { giveBack, leave, seek, type Seeker } from "./lobby";
 
 const seeker = (ticket: string, ruleset = "standard@0.1.0", timeControl = "10+0"): Seeker => ({
   ticket,
@@ -48,5 +48,14 @@ describe("quick match", () => {
     const again = seek(queue, seeker("a"));
     expect(again.pair).toBeUndefined();
     expect(again.queue).toHaveLength(1);
+  });
+
+  it("puts a waiting player back at the front when their game could not be opened", () => {
+    const queue = seek(seek([], seeker("a")).queue, seeker("x", "other@1")).queue;
+    const paired = seek(queue, seeker("b"));
+    const back = giveBack(paired.queue, paired.pair![0]);
+    expect(back.map((s) => s.ticket)).toEqual(["a", "x"]);
+    expect(giveBack(back, seeker("a"))).toHaveLength(2);
+    expect(seek(back, seeker("c")).pair!.map((s) => s.ticket)).toEqual(["a", "c"]);
   });
 });

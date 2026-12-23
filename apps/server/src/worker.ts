@@ -17,6 +17,7 @@ import {
   deadline,
   eventScore,
   eventView,
+  giveBack,
   joinEvent,
   joinRoom,
   leave,
@@ -580,8 +581,17 @@ export class Lobby extends DurableObject<Env> {
       await this.ctx.storage.put("queue", queue);
       if (!pair) return send(ws, { type: "seeking" });
       const [first, second] = pair;
-      const opened = await openRoom(this.env, first.lock, first.account);
-      const joined = await enterRoom(this.env, opened.room, second.lock, second.account);
+      let opened: Ticket, joined: Ticket;
+      try {
+        opened = await openRoom(this.env, first.lock, first.account);
+        joined = await enterRoom(this.env, opened.room, second.lock, second.account);
+      } catch (e) {
+        // The player who was waiting keeps their place; the one who just arrived is told to retry.
+        console.error("quick match room not opened", e);
+        if (this.ctx.getWebSockets(first.ticket).length)
+          await this.ctx.storage.put("queue", giveBack(await this.queue(), first));
+        return send(ws, fail("busy", "The game could not be opened. Please try again."));
+      }
       for (const [w, t] of [
         [first, opened],
         [second, joined],
