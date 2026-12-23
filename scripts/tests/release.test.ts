@@ -101,10 +101,24 @@ describe("workflows", () => {
     expect(deploy).toMatch(/exit 1/);
     expect(deploy).not.toMatch(/if: env\.CLOUDFLARE_API_TOKEN/);
   });
+  it("deploy gives the Cloudflare secrets only to the steps that use them", () => {
+    const steps = deploy.slice(deploy.indexOf("steps:")).split(/\n {6}- /);
+    expect(deploy.slice(0, deploy.indexOf("steps:"))).not.toMatch(/secrets\./);
+    const withSecrets = steps.filter((s) => s.includes("secrets."));
+    expect(withSecrets.map((s) => /name: (.*)/.exec(s)?.[1])).toEqual([
+      "Require the Cloudflare secrets",
+      "Apply game archive migrations (D1)",
+      "Deploy to Cloudflare Workers",
+    ]);
+  });
+  it("deploy pins the exact Wrangler release", () => {
+    expect(deploy).toMatch(/WRANGLER: wrangler@\d+\.\d+\.\d+$/m);
+    expect(deploy).not.toMatch(/wrangler@4 /);
+  });
   it("deploy smoke-tests the live site after deploying", () => {
-    expect(deploy.indexOf("wrangler@4 deploy")).toBeGreaterThan(-1);
+    expect(deploy.indexOf('"$WRANGLER" deploy')).toBeGreaterThan(-1);
     expect(deploy.indexOf("scripts/smoke.mjs")).toBeGreaterThan(
-      deploy.indexOf("wrangler@4 deploy"),
+      deploy.indexOf('"$WRANGLER" deploy'),
     );
     expect(deploy).toMatch(/github\.sha/);
   });
