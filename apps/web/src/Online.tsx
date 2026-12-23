@@ -159,7 +159,11 @@ function OnlineLobby({
     ws.onmessage = (e) => {
       const msg = parseServerMessage(String(e.data));
       if (msg?.type === "matched") onTicket({ room: msg.room, token: msg.token });
-      if (msg?.type === "error") setError(msg.message);
+      if (msg?.type === "error") {
+        // Not in the queue: stop looking, so the message does not sit beside "Looking for an opponent".
+        setError(msg.message);
+        ws.close();
+      }
     };
     ws.onclose = () => setSeeking(undefined);
     ws.onerror = () => setError("Could not reach the server. Check your connection and try again.");
