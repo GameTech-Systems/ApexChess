@@ -81,7 +81,7 @@
         "Forward means toward the opposing king's corner: for light, toward a8.",
         "A pawn moves one square straight ahead along its ray. It never captures that way.",
         "It captures one square forward and to the side, onto a square that shares an edge with its own.",
-        "On a far edge (file a or rank 8 for light) the pawn walks along the edge toward the opposing corner. It promotes only on that corner, a8 for light, into a queen, rook, bishop, or knight. There is no castling and no en passant."
+        "On a far edge (file a or rank 8 for light) the pawn walks along the edge toward the opposing corner, and it can also capture a piece on the next square of that edge. It promotes only on that corner, a8 for light, into a queen, rook, bishop, or knight. There is no castling and no en passant."
       ],
       "tasks": [
         {
@@ -116,6 +116,19 @@
           "answers": ["d8-c8"],
           "hint": "Along rank 8, the next square toward a8 is c8.",
           "done": "Right: on a far edge the pawn walks along it, one square at a time."
+        },
+        {
+          "id": "pawn-edge-capture",
+          "kind": "move",
+          "prompt": "On the far edge, the way ahead is also where the pawn captures. Take the knight.",
+          "position": {
+            "light": { "h1": "king", "e8": "pawn" },
+            "dark": { "a8": "king", "d8": "knight" }
+          },
+          "turn": "light",
+          "answers": ["e8-d8"],
+          "hint": "The knight on d8 is the next square along rank 8 toward a8.",
+          "done": "Right: only on a far edge can a pawn capture what stands straight in its way."
         },
         {
           "id": "pawn-promote",

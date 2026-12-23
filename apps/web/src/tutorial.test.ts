@@ -95,6 +95,7 @@ describe("each lesson accepts only its legal answers", () => {
     expect(accepted(byId("pawn-step") as MoveTask)).toEqual(["h5-g6"]);
     expect(accepted(byId("pawn-capture") as MoveTask)).toEqual(["h5xh6"]);
     expect(accepted(byId("pawn-edge") as MoveTask)).toEqual(["d8-c8"]);
+    expect(accepted(byId("pawn-edge-capture") as MoveTask)).toEqual(["e8xd8"]);
     const promo = byId("pawn-promote") as MoveTask;
     expect(accepted(promo)).toEqual(
       ruleset.pieces.pieces.pawn!.promotesTo!.map((p) => `b8-a8=${p}`).sort(),

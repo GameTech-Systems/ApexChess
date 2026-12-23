@@ -35,7 +35,7 @@ describe("Tutorial", () => {
     expect(html).toContain('aria-label="h5 light pawn"');
     expect(html).toContain('aria-label="g6 dark pawn"');
     expect(html).toContain('aria-label="h6 dark knight"');
-    expect(html).toContain("Task 2 of 4");
+    expect(html).toContain("Task 2 of 5");
   });
   it("shows each Player's Choice option on its own board, then the builder", () => {
     const choice = render(4, 0);
