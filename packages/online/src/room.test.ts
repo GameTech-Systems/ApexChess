@@ -273,15 +273,34 @@ describe("abuse (S30)", () => {
 });
 
 describe("draws by agreement (D8)", () => {
-  it("draws when the opponent offers back; a move or a decline clears the offer", () => {
+  it("draws when the opponent offers back; a decline clears the offer", () => {
     let room = act(started(), ruleset, 0, { type: "offerDraw" });
     expect(viewFor(room, 1, true).drawOffer).toBe("opponent");
     expect(viewFor(room, 0, true).drawOffer).toBe("you");
     expect(act(room, ruleset, 1, { type: "declineDraw" }).drawOffer).toBeUndefined();
-    expect(act(room, ruleset, seatToMove(room), nextMove(room)).drawOffer).toBeUndefined();
     room = act(room, ruleset, 1, { type: "offerDraw" });
     expect(room.end).toEqual({ status: "draw", reason: "agreement" });
     expect(viewFor(room, 0, true).phase).toBe("over");
+  });
+
+  it("keeps an offer through the offerer's own move, until the opponent moves", () => {
+    const start = started();
+    const mover = seatToMove(start);
+    const waiter = mover === 0 ? 1 : 0;
+    let room = act(start, ruleset, mover, { type: "offerDraw" });
+    room = act(room, ruleset, mover, nextMove(room));
+    expect(viewFor(room, waiter, true).drawOffer).toBe("opponent");
+    expect(act(room, ruleset, waiter, { type: "offerDraw" }).end).toEqual({
+      status: "draw",
+      reason: "agreement",
+    });
+    expect(act(room, ruleset, waiter, nextMove(room)).drawOffer).toBeUndefined();
+  });
+
+  it("drops an offer when the game ends", () => {
+    let room = act(started(), ruleset, 0, { type: "offerDraw" });
+    room = act(room, ruleset, 0, { type: "resign" });
+    expect(room.drawOffer).toBeUndefined();
   });
 });
 

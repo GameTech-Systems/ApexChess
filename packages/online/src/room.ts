@@ -329,7 +329,9 @@ export function act(
       const res = result(ruleset, follow(ruleset, next, record));
       const end = res.status === "ongoing" ? undefined : res;
       const clock = room.clock && clockAfterMove(controlOf(room), room.clock, now);
-      return { ...room, record: next, end, drawOffer: undefined, clock };
+      // An offer stands through the offerer's own move; the opponent's move declines it.
+      const drawOffer = !end && room.drawOffer === seat ? seat : undefined;
+      return { ...room, record: next, end, drawOffer, clock };
     }
   }
 }
