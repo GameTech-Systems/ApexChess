@@ -49,6 +49,8 @@ function pageFiles(): Plugin {
 // `pnpm dev:server` runs the online-play Worker on 8787; `pnpm dev` forwards /api to it.
 export default defineConfig({
   plugins: [react(), pageFiles()],
+  // The browsers the app has supported so far; Vite's own default moves up with each major version.
+  build: { target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"] },
   // The computer's search runs in a module worker (src/computer.worker.ts).
   worker: { format: "es" },
   server: { proxy: { "/api": { target: "http://127.0.0.1:8787", ws: true } } },
