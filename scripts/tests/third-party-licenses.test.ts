@@ -59,7 +59,13 @@ describe("third-party licenses", () => {
 
   it("covers the real web app's dependencies", () => {
     const text = formatLicenses(collectLicenses(join(__dirname, "..", "..", "apps", "web")));
-    for (const name of ["react ", "react-dom ", "scheduler ", "@simplewebauthn/browser "])
+    for (const name of [
+      "react ",
+      "react-dom ",
+      "scheduler ",
+      "@simplewebauthn/browser ",
+      "@mdi/js ",
+    ])
       expect(text).toContain(name);
     expect(text).not.toContain("@apexchess/");
   });

@@ -30,6 +30,7 @@ import { advance, lastMoveText, moveSquares } from "./moves";
 import { useOnline } from "./offline";
 import { Online } from "./Online";
 import { loadTicket, parseRoomHash, saveTicket } from "./online";
+import type { PieceStyle } from "./PieceIcon";
 import { Promotion, type PendingPromotion } from "./Promotion";
 import { clearGame, loadGame, saveGame } from "./savedGame";
 import type { KeyValueStore } from "./savedSetups";
@@ -641,6 +642,7 @@ export function Game({
   const [selected, setSelected] = useState<string>();
   const [pending, setPending] = useState<PendingPromotion>();
   const [dark, setDark] = useState<DarkSquareColor>(DEFAULT_DARK_SQUARE);
+  const [look, setLook] = useState<PieceStyle>("figures");
   const [flip, setFlip] = useState(true);
   const [showMoves, setShowMoves] = useState(true);
   const [showDanger, setShowDanger] = useState(false);
@@ -766,6 +768,7 @@ export function Game({
         selected={selected}
         targets={targets}
         lastMove={lastMove}
+        look={look}
         checked={checked}
         danger={danger}
       />
@@ -850,7 +853,14 @@ export function Game({
             />{" "}
             Show pieces in danger
           </label>
-          <BoardOptions sound={sound} onSound={setSound} dark={dark} onDark={setDark} />
+          <BoardOptions
+            sound={sound}
+            onSound={setSound}
+            dark={dark}
+            onDark={setDark}
+            look={look}
+            onLook={setLook}
+          />
         </div>
         <h2 className="moves-title">Moves</h2>
         <MoveList moves={record.moves} first={ruleset.firstToMove} />

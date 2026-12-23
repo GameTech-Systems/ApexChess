@@ -22,6 +22,7 @@ import { BoardOptions, useMoveSound } from "./BoardOptions";
 import { offBoard } from "./ending";
 import { MoveList } from "./MoveList";
 import { lastMoveText, moveSquares } from "./moves";
+import type { PieceStyle } from "./PieceIcon";
 import { Promotion, type PendingPromotion } from "./Promotion";
 import { ROUTE_TITLES } from "./routes";
 import { copyText, downloadPgn, gameLink } from "./share";
@@ -652,6 +653,7 @@ export function OnlineGame({
   const [leaving, setLeaving] = useState(false);
   const [sound, setSound] = useState(false);
   const [dark, setDark] = useState<DarkSquareColor>(DEFAULT_DARK_SQUARE);
+  const [look, setLook] = useState<PieceStyle>("figures");
   useEffect(() => {
     setSelected(undefined);
     setPending(undefined);
@@ -713,6 +715,7 @@ export function OnlineGame({
           selected={selected}
           targets={targets}
           lastMove={lastMove}
+          look={look}
           checked={checked}
         />
         <PlayerBar view={view} side={side} />
@@ -855,7 +858,14 @@ export function OnlineGame({
             />{" "}
             Show legal moves
           </label>
-          <BoardOptions sound={sound} onSound={setSound} dark={dark} onDark={setDark} />
+          <BoardOptions
+            sound={sound}
+            onSound={setSound}
+            dark={dark}
+            onDark={setDark}
+            look={look}
+            onLook={setLook}
+          />
         </div>
         <h2 className="moves-title">Moves</h2>
         <MoveList moves={record.moves} first={ruleset.firstToMove} />

@@ -563,6 +563,20 @@ input[type="radio"] {
   font-size: 0.8px;
   font-weight: 700;
 }
+.pc path {
+  /* The outline goes behind the fill, so it adds an edge without thinning the figure. */
+  paint-order: stroke;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+.pc-light path {
+  fill: #fff;
+  stroke: #1a1a1a;
+}
+.pc-dark path {
+  fill: #1a1a1a;
+  stroke: #fff;
+}
 .pc-light circle {
   fill: #fff;
   stroke: #222;
