@@ -42,6 +42,29 @@ describe("Board highlights", () => {
   });
 });
 
+describe("Board pieces", () => {
+  const pieces = Object.keys(position.squares).length;
+  it("draws a figure for every piece, all six kinds different", () => {
+    const html = renderToStaticMarkup(<Board {...props} coordinates={false} />);
+    const figures = [...html.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
+    expect(figures).toHaveLength(pieces);
+    expect(new Set(figures).size).toBe(6);
+    expect(html).not.toContain("<text");
+  });
+  it("can draw letters instead, and falls back to a letter for a piece with no figure", () => {
+    const html = renderToStaticMarkup(<Board {...props} coordinates={false} look="letters" />);
+    expect(html).not.toContain("<path");
+    expect(html.match(/<text/g)).toHaveLength(pieces);
+    const odd = {
+      ...position,
+      squares: { e4: { side: "light" as const, piece: "wizard" } },
+    };
+    expect(renderToStaticMarkup(<Board {...props} coordinates={false} position={odd} />)).toContain(
+      ">W</text>",
+    );
+  });
+});
+
 describe("App", () => {
   it("opens on a choice of opponent and level", () => {
     const html = renderToStaticMarkup(<App />);

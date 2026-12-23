@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Board as BoardData, PieceSet, Position, Side } from "@apexchess/engine";
 import { squareName } from "@apexchess/engine";
 import { lowerEdge, squareCenter, squareColor, viewBoxFor, type Point } from "./boardLayout";
+import { PieceIcon, type PieceStyle } from "./PieceIcon";
 
 export interface BoardProps {
   board: BoardData;
@@ -26,15 +27,13 @@ export interface BoardProps {
   fixed?: ReadonlySet<string>;
   /** File and rank letters along the lower edges (default on). */
   coordinates?: boolean;
+  /** How pieces are drawn (default figures). */
+  look?: PieceStyle;
   /** Accessible name; defaults to the seat. */
   label?: string;
   /** Extra drawing on top of the board, in board units (see boardLayout). */
   children?: ReactNode;
 }
-
-/** Placeholder labels only; real art comes later. */
-const LABELS: Record<string, string> = { knight: "N" };
-const label = (piece: string) => LABELS[piece] ?? piece.charAt(0).toUpperCase();
 
 /**
  * Arrow keys move the focus on screen: left and right along the chord the square is on, up and down
@@ -66,6 +65,7 @@ export function Board({
   highlight,
   fixed,
   coordinates = true,
+  look,
   label: name,
   children,
 }: BoardProps) {
@@ -154,10 +154,7 @@ export function Board({
             )}
             {piece && (
               <g data-piece={piece.piece} data-side={piece.side} className={`pc pc-${piece.side}`}>
-                <circle cx={c.x} cy={c.y} r={0.62} />
-                <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central">
-                  {label(piece.piece)}
-                </text>
+                <PieceIcon piece={piece.piece} x={c.x} y={c.y} look={look} />
               </g>
             )}
             {fixed?.has(sq) && <circle className="mark-fixed" cx={c.x} cy={c.y} r={0.78} />}
