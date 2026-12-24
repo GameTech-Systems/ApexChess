@@ -1,0 +1,26 @@
+{
+  "id": "twin-rooks",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "Twin Rooks",
+  "pieces": {
+    "h1": "king",
+    "g1": "rook",
+    "h2": "rook",
+    "f1": "bishop",
+    "g2": "queen",
+    "h3": "knight",
+    "e1": "pawn",
+    "f2": "bishop",
+    "g3": "pawn",
+    "h4": "pawn",
+    "d1": "pawn",
+    "e2": "knight",
+    "f3": "pawn",
+    "g4": "pawn",
+    "h5": "pawn",
+    "e3": "pawn"
+  },
+  "description": "Both rooks beside the king.",
+  "source": "Owner decision, 2026-12-23: approved as a preset with this name."
+}

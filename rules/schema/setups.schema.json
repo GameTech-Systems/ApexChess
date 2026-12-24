@@ -16,6 +16,7 @@
       "propertyNames": { "pattern": "^[a-z][1-9][0-9]?$" },
       "additionalProperties": { "type": "string", "pattern": "^[a-z]+$" }
     },
+    "description": { "type": "string", "minLength": 1, "maxLength": 120 },
     "source": { "type": "string", "minLength": 1 },
     "notes": { "type": "string" }
   }

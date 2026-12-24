@@ -1,0 +1,26 @@
+{
+  "id": "wing-rooks",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "Wing Rooks",
+  "pieces": {
+    "h1": "king",
+    "g1": "bishop",
+    "h2": "knight",
+    "f1": "knight",
+    "g2": "queen",
+    "h3": "bishop",
+    "e1": "pawn",
+    "f2": "pawn",
+    "g3": "pawn",
+    "h4": "pawn",
+    "d1": "rook",
+    "e2": "pawn",
+    "f3": "pawn",
+    "g4": "pawn",
+    "h5": "rook",
+    "e3": "pawn"
+  },
+  "description": "Rooks on the ends of the front chord.",
+  "source": "Owner decision, 2026-12-23: approved as a preset with this name."
+}

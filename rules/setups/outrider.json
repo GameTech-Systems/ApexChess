@@ -1,0 +1,26 @@
+{
+  "id": "outrider",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "Outrider",
+  "pieces": {
+    "h1": "king",
+    "g1": "bishop",
+    "h2": "queen",
+    "f1": "rook",
+    "g2": "bishop",
+    "h3": "rook",
+    "e1": "pawn",
+    "f2": "pawn",
+    "g3": "pawn",
+    "h4": "pawn",
+    "d1": "pawn",
+    "e2": "pawn",
+    "f3": "knight",
+    "g4": "pawn",
+    "h5": "pawn",
+    "c1": "knight"
+  },
+  "description": "A knight alone at the far edge, another in the center.",
+  "source": "Owner decision, 2026-12-23: approved as a preset with this name."
+}
