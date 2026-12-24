@@ -13,24 +13,34 @@ describe("Setups page", () => {
   const html = renderToStaticMarkup(
     <Setups ruleset={ruleset} store={store} onClose={() => {}} onPlay={() => {}} />,
   );
-  it("shows every preset with its win rate, and against the default", () => {
+  it("shows every preset's win rate and its rate against the default, by study", () => {
     const cards = html.slice(html.indexOf("preset-cards"), html.indexOf("versus-title"));
     for (const p of presets) expect(cards).toContain(`<h3>${p.name.replace("'", "&#x27;")}</h3>`);
-    expect(cards.match(/Win rate/g)).toHaveLength(presets.length);
-    expect(cards.match(/Against the default/g)).toHaveLength(presets.length - 1);
-    expect(cards.match(/Stronger computer/g)).toHaveLength(presets.length);
+    expect(cards.match(/>Win rate</g)).toHaveLength(presets.length);
+    expect(cards.match(/>Against the default</g)).toHaveLength(presets.length - 1);
+    for (const study of ["Main study", "Stronger computer"])
+      expect(cards.split(`<th scope="row">${study}</th>`)).toHaveLength(presets.length + 1);
   });
   it("shows no second rate when the stronger computer has not played a preset", () => {
     const without = renderToStaticMarkup(
       <PresetResults ruleset={ruleset} deeper={{ ...deepStudy, setups: [], pairs: [] }} />,
     );
-    expect(without.match(/Win rate/g)).toHaveLength(presets.length);
+    expect(without.match(/>Win rate</g)).toHaveLength(presets.length);
+    expect(without.match(/class="versus"/g)).toHaveLength(1);
     expect(without).not.toMatch(/stronger computer/i);
   });
-  it("shows every preset against every other", () => {
-    const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
-    expect(table.match(/<td/g)).toHaveLength(presets.length ** 2);
-    expect(table.match(/class="self"/g)).toHaveLength(presets.length);
+  it("shows every preset against every other, in a table for each study", () => {
+    const [, main, stronger] = html.split('class="versus"');
+    for (const table of [main!, stronger!].map((t) => t.slice(0, t.indexOf("</table>")))) {
+      expect(table.match(/<td/g)).toHaveLength(presets.length ** 2);
+      expect(table.match(/class="self"/g)).toHaveLength(presets.length);
+    }
+    expect(main).not.toBe(stronger);
+  });
+  it("says above each table which study it is and how many games each result has", () => {
+    const text = html.slice(html.indexOf("versus-title")).replace(/<[^>]+>/g, " ");
+    expect(text).toMatch(/Main study\s+.*Medium strength, 1,000 games for each pair/);
+    expect(text).toMatch(/Stronger computer\s+.*between Medium and Hard, 200 games for each pair/);
   });
   it("offers the test, a prompt for an AI to run it, and both ways to use a prompt", () => {
     expect(html).toContain("Start the test");

@@ -102,6 +102,12 @@ export function verdictOf(r: Rate): Verdict {
   return r.low > 0.5 ? "ahead" : r.high < 0.5 ? "behind" : "close";
 }
 
+/** How many points from 50% a win rate over this many games must be for `verdictOf` to call it. */
+export function clearMargin(games: number): number {
+  const z = 1.96;
+  return (100 * z) / (2 * Math.sqrt(games + z * z));
+}
+
 export interface TestRow {
   opponent: string;
   count: Count;

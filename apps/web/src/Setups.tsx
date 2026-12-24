@@ -10,6 +10,7 @@ import { loadSetups, type KeyValueStore } from "./savedSetups";
 import { SetupBuilder } from "./SetupBuilder";
 import {
   addGame,
+  clearMargin,
   emptyTally,
   runTest,
   TEST_SIZES,
@@ -92,7 +93,71 @@ export function CopyPrompt({
   );
 }
 
-/** The presets and the study's tables; also rendered at build time, without the buttons. */
+/** A study as the page names it. Every win rate on the page says which one it is from. */
+interface NamedStudy {
+  name: string;
+  /** The computer that played both sides. */
+  player: string;
+  results: StudyResult;
+}
+
+/** One study's table of every preset against every other. */
+function VersusTable({
+  ruleset,
+  study: { name, player, results },
+  id,
+}: {
+  ruleset: ResolvedRuleset;
+  study: NamedStudy;
+  id: string;
+}) {
+  const shown = presets.filter((p) => presetRate(ruleset, p, results));
+  return (
+    <>
+      <h3 id={id}>{name}</h3>
+      <p>
+        Played by {player}, {results.gamesPerPair.toLocaleString("en")} games for each pair. Here a
+        result is clear from about {Math.round(clearMargin(results.gamesPerPair))} points above or
+        below 50%.
+      </p>
+      <div className="table-scroll" role="region" aria-labelledby={id} tabIndex={0}>
+        <table className="versus">
+          <thead>
+            <tr>
+              <th scope="col">Setup</th>
+              {shown.map((p) => (
+                <th key={p.id} scope="col">
+                  {p.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.id}>
+                <th scope="row">{row.name}</th>
+                {shown.map((col) => {
+                  const r = presetVersus(ruleset, row, col, results);
+                  return r ? (
+                    <td key={col.id} className={verdictOf(r)}>
+                      {percent(r.rate)}
+                    </td>
+                  ) : (
+                    <td key={col.id} className="self" aria-label="Same setup">
+                      –
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** The presets and the studies' tables; also rendered at build time, without the buttons. */
 export function PresetResults({
   ruleset,
   results = study,
@@ -107,57 +172,62 @@ export function PresetResults({
   onPlay?: (preset: Preset) => void;
   onTest?: (preset: Preset) => void;
 }) {
-  const rated = presets.map((preset) => ({
-    preset,
-    rate: presetRate(ruleset, preset, results),
-    deepRate: presetRate(ruleset, preset, deeper),
-  }));
-  const inStudy = rated.filter((r) => r.rate).map((r) => r.preset);
+  const studies = [
+    { name: "Main study", player: "a computer of about Medium strength", results },
+    { name: "Stronger computer", player: "a computer between Medium and Hard", results: deeper },
+  ].filter((s) => presets.some((p) => presetRate(ruleset, p, s.results)));
   const [standard] = presets;
   return (
     <>
       <p>
-        Ready-made arrangements for Player&apos;s Choice. The win rates come from{" "}
-        {results.games.toLocaleString("en")} games in which a computer of about Medium strength
-        played both sides: {results.gamesPerPair.toLocaleString("en")} for every pair of presets,
-        half with each one as light. A draw counts as half a win, so 50% is even. They describe that
-        computer, not people.
+        Ready-made arrangements for Player&apos;s Choice, with their win rates in games that a
+        computer played against itself:
       </p>
-      {rated.some((r) => r.deepRate) && (
-        <p>
-          A stronger computer, between Medium and Hard, then played{" "}
-          {deeper.games.toLocaleString("en")} games of its own. The two rates can differ by 2 or 3
-          points through luck alone; a bigger gap means the setup does better or worse as play gets
-          stronger.
-        </p>
-      )}
+      <ul>
+        {studies.map((s) => (
+          <li key={s.name}>
+            <strong>{s.name}:</strong> {s.results.games.toLocaleString("en")} games by {s.player}.
+          </li>
+        ))}
+      </ul>
+      <p>
+        A draw counts as half a win, so 50% is even. The rates describe these computers, not people.
+        {studies.length > 1 &&
+          " A preset's two win rates can differ by 2 or 3 points through luck alone; a bigger gap means it does better or worse as play gets stronger."}
+      </p>
       <ul className="preset-cards" aria-label="Presets">
-        {rated.map(({ preset, rate, deepRate }) => {
-          const versusDefault = presetVersus(ruleset, preset, standard!, results);
+        {presets.map((preset) => {
+          const rated = studies.flatMap((s) => {
+            const rate = presetRate(ruleset, preset, s.results);
+            const versus = presetVersus(ruleset, preset, standard!, s.results);
+            return rate ? [{ name: s.name, rate, versus }] : [];
+          });
           return (
             <li key={preset.id}>
               <SetupPicture ruleset={ruleset} name={preset.name} pieces={preset.pieces} />
               <h3>{preset.name}</h3>
               <p>{preset.description ?? "The standard arrangement."}</p>
-              {rate ? (
-                <dl>
-                  <div>
-                    <dt>Win rate</dt>
-                    <dd>{percent(rate.rate)}</dd>
-                  </div>
-                  {versusDefault && (
-                    <div>
-                      <dt>Against the {standard!.name.toLowerCase()}</dt>
-                      <dd>{percent(versusDefault.rate)}</dd>
-                    </div>
-                  )}
-                  {deepRate && (
-                    <div>
-                      <dt>Stronger computer</dt>
-                      <dd>{percent(deepRate.rate)}</dd>
-                    </div>
-                  )}
-                </dl>
+              {rated.length > 0 ? (
+                <table className="rates">
+                  <thead>
+                    <tr>
+                      <td />
+                      <th scope="col">Win rate</th>
+                      {preset !== standard && (
+                        <th scope="col">Against the {standard!.name.toLowerCase()}</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rated.map(({ name, rate, versus }) => (
+                      <tr key={name}>
+                        <th scope="row">{name}</th>
+                        <td>{percent(rate.rate)}</td>
+                        {versus && <td>{percent(versus.rate)}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               ) : (
                 <p className="hint">Not studied yet.</p>
               )}
@@ -188,40 +258,19 @@ export function PresetResults({
         The row&apos;s win rate against the column. Tinted results are clear ones: blue is ahead,
         orange is behind. The rest are too close to call.
       </p>
-      <div className="table-scroll" role="region" aria-labelledby="versus-title" tabIndex={0}>
-        <table className="versus">
-          <thead>
-            <tr>
-              <th scope="col">Setup</th>
-              {inStudy.map((p) => (
-                <th key={p.id} scope="col">
-                  {p.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {inStudy.map((row) => (
-              <tr key={row.id}>
-                <th scope="row">{row.name}</th>
-                {inStudy.map((col) => {
-                  const r = presetVersus(ruleset, row, col, results);
-                  return r ? (
-                    <td key={col.id} className={verdictOf(r)}>
-                      {percent(r.rate)}
-                    </td>
-                  ) : (
-                    <td key={col.id} className="self" aria-label="Same setup">
-                      –
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {onPlay && <CopyPrompt text={studyPrompt(ruleset, results, inStudy, deeper)} />}
+      {studies.map((s, i) => (
+        <VersusTable key={s.name} ruleset={ruleset} study={s} id={`versus-${i}`} />
+      ))}
+      {onPlay && (
+        <CopyPrompt
+          text={studyPrompt(
+            ruleset,
+            results,
+            presets.filter((p) => presetRate(ruleset, p, results)),
+            deeper,
+          )}
+        />
+      )}
     </>
   );
 }

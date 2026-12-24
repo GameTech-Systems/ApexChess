@@ -1026,21 +1026,30 @@ main.page > .setups {
   margin: 0.15rem 0 0;
   color: var(--muted);
 }
-.preset-cards dl {
-  display: flex;
-  align-items: end;
-  gap: 1.25rem;
+.rates {
+  justify-self: start;
+  border-collapse: collapse;
   margin: 0.5rem 0 0.6rem;
+  font-variant-numeric: tabular-nums;
 }
-.preset-cards dt {
+.rates th {
   color: var(--muted);
   font-size: 0.85rem;
+  font-weight: 400;
+  text-align: left;
 }
-.preset-cards dd {
-  margin: 0;
-  font-size: 1.35rem;
+.rates th,
+.rates td {
+  padding: 0 0.7rem 0 0;
+  vertical-align: bottom;
+}
+.rates tbody th {
+  padding-bottom: 0.15rem;
+  white-space: nowrap;
+}
+.rates td {
+  font-size: 1.2rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .table-scroll {
   overflow-x: auto;
@@ -1062,6 +1071,9 @@ main.page > .setups {
   font-size: 0.9rem;
 }
 .versus th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--page);
   text-align: left;
 }
 .versus .ahead {
