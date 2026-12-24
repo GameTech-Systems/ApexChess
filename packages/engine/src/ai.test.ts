@@ -156,6 +156,41 @@ describe("bestMove", () => {
   });
 });
 
+describe("bestMove with a margin (varied openings)", () => {
+  const scoreAfter = (text: string) => {
+    const move = legalMoves(standard, opening().position).find((m) => moveText(m) === text)!;
+    return -evaluate(standard, makeMove(opening().position, move));
+  };
+  it("plays different openings, none far below the best move", () => {
+    const picks = Array.from({ length: 30 }, (_, i) =>
+      moveText(bestMove(standard, opening(), { depth: 1, random: seededRandom(i), margin: 40 })!),
+    );
+    const strict = Array.from({ length: 30 }, (_, i) =>
+      moveText(bestMove(standard, opening(), { depth: 1, random: seededRandom(i) })!),
+    );
+    expect(new Set(picks).size).toBeGreaterThan(new Set(strict).size);
+    // At the start no move wins anything at depth 1, so the static score after a move is its score.
+    const best = Math.max(...strict.map(scoreAfter));
+    for (const p of new Set(picks)) expect(scoreAfter(p), p).toBeGreaterThanOrEqual(best - 40);
+  });
+  it("gives the same move for the same seed", () => {
+    const pick = () =>
+      moveText(bestMove(standard, opening(), { depth: 2, random: seededRandom(9), margin: 40 })!);
+    expect(pick()).toBe(pick());
+  });
+  it("still plays a mate, and does nothing without a random source", () => {
+    for (const f of fixtures.filter((x) => x.mates))
+      for (const seed of [1, 2, 3]) {
+        const ruleset = rulesetWith(f.parameters);
+        const game = newGame(ruleset, position(f));
+        const move = bestMove(ruleset, game, { depth: 2, random: seededRandom(seed), margin: 400 });
+        expect(result(ruleset, play(ruleset, game, move!)).status, f.name).toBe("checkmate");
+      }
+    const plain = bestMove(standard, opening(), { depth: 1 });
+    expect(bestMove(standard, opening(), { depth: 1, margin: 400 })).toEqual(plain);
+  });
+});
+
 describe("search horizon", () => {
   const pick = (ruleset: ReturnType<typeof rulesetWith>, game: GameState, depth = 1) =>
     moveText(bestMove(ruleset, game, { depth })!);

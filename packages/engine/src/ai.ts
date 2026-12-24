@@ -119,7 +119,8 @@ export function pieceValues(ruleset: ResolvedRuleset): Record<string, number> {
 export function evaluate(ruleset: ResolvedRuleset, pos: Position): number {
   const { squares } = tables(ruleset);
   let score = 0;
-  for (const [sq, p] of Object.entries(pos.squares)) {
+  for (const sq in pos.squares) {
+    const p = pos.squares[sq]!;
     const s = squares[p.side][p.piece]?.[sq] ?? 0;
     score += p.side === pos.turn ? s : -s;
   }
@@ -136,6 +137,11 @@ export interface SearchOptions {
   maxNodes?: number;
   /** Breaks ties between equal moves; without it the first in generation order wins. */
   random?: Random;
+  /**
+   * Play any move that scores within this much of the best, picked at random (needs `random`), in
+   * the units of `evaluate`. Gives varied openings without blunders.
+   */
+  margin?: number;
 }
 
 const MATE = 1_000_000;
@@ -201,9 +207,12 @@ class Search {
   private safety(pos: Position): Safety {
     const { ruleset } = this;
     const attacked = attackedSquares(ruleset, pos, pos.turn === "light" ? "dark" : "light");
-    const check = Object.entries(pos.squares).some(
-      ([sq, p]) => p.side === pos.turn && ruleset.pieces.pieces[p.piece]?.royal && attacked.has(sq),
-    );
+    let check = false;
+    for (const sq in pos.squares) {
+      const p = pos.squares[sq]!;
+      if (p.side === pos.turn && attacked.has(sq) && ruleset.pieces.pieces[p.piece]?.royal)
+        check = true;
+    }
     return { attacked, check };
   }
 
@@ -346,7 +355,7 @@ class Search {
 export function bestMove(
   ruleset: ResolvedRuleset,
   game: GameState,
-  { depth, maxNodes = Infinity, random }: SearchOptions,
+  { depth, maxNodes = Infinity, random, margin }: SearchOptions,
 ): Move | undefined {
   if (result(ruleset, game).status !== "ongoing") return undefined;
   const pos = game.position;
@@ -361,14 +370,18 @@ export function bestMove(
   }
   root = search.order(root);
   let chosen = root[0]!;
+  // Moves down to this far below the best get their exact score instead of "worse than the best".
+  const slack = random && margin !== undefined ? margin + 1 : 0;
   for (let d = 1; d <= depth; d++) {
     let best: Move | undefined;
     let alpha = -Infinity;
+    const scores: number[] = [];
     for (const m of root) {
       const q = search.resets(m) ? 0 : game.quietPlies + 1;
       const next = makeMove(pos, m);
-      const score = -search.negamax(next, d - 1, -Infinity, -alpha, 1, q, changes(m));
+      const score = -search.negamax(next, d - 1, -Infinity, slack - alpha, 1, q, changes(m));
       if (search.stopped) break;
+      scores.push(score);
       if (score > alpha) {
         alpha = score;
         best = m;
@@ -376,6 +389,10 @@ export function bestMove(
     }
     if (search.stopped || !best) break;
     chosen = best;
+    if (slack && alpha < MATE - 1000) {
+      const near = root.filter((_, i) => scores[i]! >= alpha - margin!);
+      chosen = near[Math.floor(random!() * near.length)]!;
+    }
     root = [best, ...root.filter((m) => m !== best)];
     if (alpha > MATE - 1000) break;
   }
