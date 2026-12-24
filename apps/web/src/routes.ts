@@ -6,6 +6,7 @@ export type Route = Panel | "tournaments";
 export const ROUTE_PATHS: Record<Route, string> = {
   rules: "/rules/",
   tutorial: "/tutorial/",
+  setups: "/setups/",
   about: "/about/",
   tournaments: "/tournaments/",
   stats: "/stats/",
@@ -41,6 +42,11 @@ export const ROUTE_TITLES: Record<Route | "home", { title: string; description: 
     title: "Tutorial | Apex Chess",
     description:
       "Learn Apex Chess in five short lessons on a live board: the turned board, chords and rays, pawns, check and checkmate, and Player's Choice.",
+  },
+  setups: {
+    title: "Setups | Apex Chess",
+    description:
+      "Ready-made Apex Chess setups with their win rates against the default and each other, and a test for your own setup.",
   },
   about: {
     title: "About | Apex Chess",

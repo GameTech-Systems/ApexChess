@@ -10,7 +10,15 @@ import { chordSpan } from "./setupBuilder";
 export type Opponent = "hotseat" | "computer" | "online";
 export type SetupChoice = "default" | "custom";
 export type Panel =
-  "rules" | "tutorial" | "about" | "privacy" | "terms" | "stats" | "leaderboard" | "account";
+  | "rules"
+  | "tutorial"
+  | "setups"
+  | "about"
+  | "privacy"
+  | "terms"
+  | "stats"
+  | "leaderboard"
+  | "account";
 
 const OPPONENTS: { id: Opponent; label: string; note: string }[] = [
   { id: "computer", label: "Play the computer", note: "Pick how strong it plays." },
@@ -134,9 +142,21 @@ export function Home({
             onClick={() => onStart(opponent, "custom", level)}
           >
             <strong>Customize your setup</strong>
-            <small>Arrange your own 16 pieces first.</small>
+            <small>Start from a preset or arrange your own 16 pieces.</small>
           </button>
         </div>
+        <p className="setups-link">
+          <a
+            href={ROUTE_PATHS.setups}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpen("setups");
+            }}
+          >
+            Compare the setups
+          </a>
+          : how often each preset wins, and a test for your own.
+        </p>
       </section>
 
       <HomeDifferences ruleset={ruleset} onOpen={onOpen} />

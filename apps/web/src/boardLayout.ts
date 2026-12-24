@@ -45,3 +45,11 @@ export function lowerEdge(
   const last = (axis === "file" ? board.files : board.ranks) - 1;
   return step.y > 0 ? { at: last, out: step } : { at: 0, out: { x: -step.x, y: -step.y } };
 }
+
+/** View box around a seat's nearest `chords` chords, without room for edge labels. */
+export function nearViewBox(board: Board, view: Side, chords: number): string {
+  const corner = squareCenter(board, view, board.sides[view].corner);
+  const pad = 0.1;
+  const half = chords + pad;
+  return `${corner.x - half} ${corner.y - chords - pad} ${2 * half} ${chords + 1 + 2 * pad}`;
+}

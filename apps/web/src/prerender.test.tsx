@@ -27,6 +27,12 @@ describe("pre-rendered pages", () => {
     expect(html).toContain("What is not collected");
     expect(html).not.toContain("<button");
   });
+  it("setups carry every preset with its win rate, and no buttons", () => {
+    const html = prerender("setups")!;
+    expect(html).toContain("Preset against preset");
+    expect(html.match(/Win rate/g)!.length).toBeGreaterThan(5);
+    expect(html).not.toContain("<button");
+  });
   it("other pages stay with the app", () => {
     expect(prerender("account")).toBeUndefined();
   });

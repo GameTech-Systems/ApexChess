@@ -41,6 +41,7 @@ pnpm typecheck
 pnpm validate:rules   # rules/<kind>/*.json against rules/schema
 pnpm build
 pnpm sim          # bot self-play report
+pnpm study run presets   # preset study (GitHub Actions runs it on many machines)
 ```
 
 | Path | What it is |
@@ -48,7 +49,7 @@ pnpm sim          # bot self-play report
 | `packages/engine` | Rules engine: moves, check, setups, records. Reads everything from `rules/`. |
 | `packages/online` | Room, matchmaking, event, and clock logic shared by client and server. |
 | `packages/sim` | Bot self-play for balance reports. |
-| `apps/web` | Vite + React static app. Each page (`/rules/`, `/about/`, `/tournaments/`, `/stats/`, `/leaderboard/`, `/account/`, `/privacy/`, `/terms/`) has its own address and is served by the same app (`src/routes.ts`); `public/` holds robots, sitemap, redirects, share image, icons. |
+| `apps/web` | Vite + React static app. Each page (`/rules/`, `/setups/`, `/about/`, `/tournaments/`, `/stats/`, `/leaderboard/`, `/account/`, `/privacy/`, `/terms/`) has its own address and is served by the same app (`src/routes.ts`); `public/` holds robots, sitemap, redirects, share image, icons. |
 | `apps/server` | Cloudflare Worker and Durable Objects for online play, D1 for the archive and accounts. |
 | `rules/` | Pieces, boards, setups, rulesets, parameters, time controls, and their JSON schemas. |
 | `docs/` | Rules in words, build plan, decisions, and the current handoff. |

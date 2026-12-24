@@ -1,14 +1,14 @@
 # Handoff
 
-Updated 2026-12-23 after the owner-approved audit (Opus 5.6). `/end-session` rewrites this file; keep it under 30 lines.
+Updated 2026-12-23 after the presets and setup study (Opus 5.6). `/end-session` rewrites this file; keep it under 30 lines.
 
 ## State
 - Phase 8 (launch prep). Product complete through UI1; S22 to S24, S26 to S28, S30 to S34 done. Plan: `docs/LAUNCH-PLAN.md`.
-- Audit fixes (2026-12-23, draft PRs the owner merges): an unfinished local game is kept on the device (`savedGame.ts`; Home "Continue your game"; Back leaves the game); online, a seat is kept until the game ends, clocks sit above and below the board, and `#room=CODE` invites to a private room; endings off the board travel in PGN (`Termination`) and game links (sixth field; five still open).
+- Audit fixes (2026-12-23): an unfinished local game is kept on the device (`savedGame.ts`; Home "Continue your game"; Back leaves the game); online, a seat is kept until the game ends, clocks sit above and below the board, and `#room=CODE` invites to a private room; endings off the board travel in PGN (`Termination`) and game links (sixth field; five still open).
+- Presets (0008): data in `rules/setups/`, order in `catalog.ts`; Setups page `/setups/` (`Setups.tsx`, `presets.ts`), on-device setup test (`setupTest.ts` and its worker), AI prompt text (`aiPrompt.ts`). Win rates come from `packages/sim/studies/results/presets.json`; `presets.test.ts` fails when a preset changes without a new study (`study.yml` runs one when a study file changes on a branch).
 - UI helpers: `ending.ts` (all end wording), `moves.ts` (`advance`, `gameStates`: never replay a whole game per move), `Promotion.tsx`, `BoardOptions.tsx`. Server: send only through `sockets.ts`.
 - S34 PGN import (`PgnImport.tsx`, `share.ts`) and "Play on from here" (`playOn.ts`). S33 PGN export (`packages/engine/src/pgn.ts`, tags per D25 default, provisional). S32 tutorial at `/tutorial/`.
 - S28g site audit triaged (`docs/reviews/2026-12-02-s28g-triage.md`); Home and Privacy are prerendered (`prerender.tsx`).
-- Not done: S25, S29 are the owner's.
 
 ## Next session
 No Code step is left. S25 and S29 are the owner's; run `/start-session S28` after the next engine, server, or privacy change.

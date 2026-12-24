@@ -87,11 +87,14 @@ export function Rules({
   ruleset,
   onClose,
   onTutorial,
+  onSetups,
 }: {
   ruleset: ResolvedRuleset;
   onClose?: () => void;
   /** Opens the tutorial in the app. Without it, a page with Close (inside a game) shows no link. */
   onTutorial?: () => void;
+  /** Opens the Setups page, on the same terms. */
+  onSetups?: () => void;
 }) {
   const { board, setup } = ruleset;
   const light = board.sides.light.corner;
@@ -102,6 +105,21 @@ export function Rules({
     twoStep: ruleset.parameters.pawnFirstMove === "two",
   };
   const max = setup.constraints.beyondFrontChord.maxPieces;
+  const presetsLink =
+    onSetups || !onClose ? (
+      <a
+        href={ROUTE_PATHS.setups}
+        onClick={(e) => {
+          if (!onSetups) return;
+          e.preventDefault();
+          onSetups();
+        }}
+      >
+        one of the presets
+      </a>
+    ) : (
+      "one of the presets"
+    );
   const known = new Set(PIECES.map((p) => p.id));
   return (
     <section aria-label="Rules" className="rules">
@@ -213,16 +231,17 @@ export function Rules({
 
       <h2>Setups: Player&apos;s Choice</h2>
       <p>
-        Play the default setup, or build your own arrangement of the 16 pieces. Your king always
-        starts in your corner. The front chord (
+        Play the default setup, {presetsLink}, or your own arrangement of the 16 pieces. Your king
+        always starts in your corner. The front chord (
         {chordSpan(ruleset, "light", setup.constraints.frontChord)} for light) and the squares
         behind it are always full, and only {max === 1 ? "one piece" : `${max} pieces`} starts on
         the chord beyond it (
         {chordSpan(ruleset, "light", setup.constraints.beyondFrontChord.chords[0]!)} for light).
         That piece can be anything but the king. Both bishops may start on squares of the same
-        color. With custom setups a capture is often possible on the very first move, so look for
-        one before you play. Online, you see your opponent&apos;s arrangement only when the game
-        begins, and a coin flip decides who plays light.
+        color, but then neither can ever attack a king on the other color. With custom setups a
+        capture is often possible on the very first move, so look for one before you play. Online,
+        you see your opponent&apos;s arrangement only when the game begins, and a coin flip decides
+        who plays light.
       </p>
 
       <h2>The Elbow Room</h2>

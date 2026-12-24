@@ -995,3 +995,132 @@ main.page > .event {
 .tutorial-link {
   margin: 0 0 0.75rem;
 }
+
+/* Setups page */
+.setups > p,
+.setups > section > p {
+  max-width: 68ch;
+}
+main.page > .setups {
+  max-width: none;
+}
+.setups h3 {
+  margin: 0.5rem 0 0;
+}
+.setups .board {
+  --sq-dark: var(--board-blue);
+}
+.preset-cards {
+  list-style: none;
+  padding: 0;
+  margin: 1.25rem 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.75rem 1.5rem;
+}
+.preset-cards li {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+}
+.preset-cards p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+.preset-cards dl {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0.5rem 0 0.6rem;
+}
+.preset-cards dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.preset-cards dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.table-scroll {
+  overflow-x: auto;
+  margin: 0.75rem 0 1rem;
+}
+.versus {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.versus th,
+.versus td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.versus thead th {
+  vertical-align: bottom;
+  font-size: 0.9rem;
+}
+.versus th:first-child {
+  text-align: left;
+}
+.versus .ahead {
+  background: #d6e6f7;
+}
+.versus .behind {
+  background: #fbe3cd;
+}
+.versus .total > * {
+  border-top: 2px solid var(--muted);
+  font-weight: 700;
+}
+.versus .self {
+  color: var(--muted);
+}
+.ai-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+.ai-prompt details {
+  flex: 1 1 100%;
+}
+.ai-prompt summary {
+  cursor: pointer;
+}
+.ai-prompt textarea {
+  width: 100%;
+  max-width: 48rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+.setup-test {
+  display: grid;
+  gap: 1rem 2rem;
+  align-items: start;
+}
+.setup-test-form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+.test-results {
+  margin-top: 1.5rem;
+}
+.setups progress {
+  width: min(100%, 28rem);
+  height: 0.75rem;
+  accent-color: var(--board-blue);
+}
+.setups-link {
+  margin: 0.75rem 0 0;
+}
+@media (min-width: 760px) {
+  .setup-test {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  }
+}

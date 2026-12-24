@@ -25,9 +25,12 @@ import {
   withCornerPiece,
   wouldOverfillBeyond,
 } from "./setupBuilder";
+import { percent } from "@apexchess/sim";
+import { presetRate, presets as studied } from "./presets";
 import { copyText, setupLink } from "./share";
 import { deleteSetup, loadSetups, saveSetup, type KeyValueStore } from "./savedSetups";
 
+/** A starting point to offer. */
 export interface Preset {
   name: string;
   pieces: Pieces;
@@ -48,6 +51,15 @@ interface Props {
   hint?: ReactNode;
   /** Label of the button that finishes. */
   doneLabel?: string;
+  /** Offer to test the arrangement against others (the Setups page). */
+  onTest?: (pieces: Pieces) => void;
+}
+
+/** ": wins 48%" after a studied preset's name. */
+function rateNote(ruleset: ResolvedRuleset, preset: Preset): string {
+  const known = studied.find((p) => p.pieces === preset.pieces);
+  const rate = known && presetRate(ruleset, known);
+  return rate ? `: wins ${percent(rate.rate)}` : "";
 }
 
 /** Held piece: picked from the tray (no `from`) or lifted off a square (setup frame). */
@@ -66,6 +78,7 @@ export function SetupBuilder({
   side = "light",
   hint,
   doneLabel = "Done",
+  onTest,
 }: Props) {
   const [pieces, setPieces] = useState<Pieces>(() =>
     withCornerPiece(ruleset, initial ?? ruleset.setup.default.pieces),
@@ -187,7 +200,10 @@ export function SetupBuilder({
             >
               <option value="">Choose…</option>
               {presets.map((p) => (
-                <option key={p.name}>{p.name}</option>
+                <option key={p.name} value={p.name}>
+                  {p.name}
+                  {rateNote(ruleset, p)}
+                </option>
               ))}
             </select>
           </label>
@@ -294,6 +310,11 @@ export function SetupBuilder({
         >
           {copied ? "Link copied" : "Copy setup link"}
         </button>
+        {onTest && (
+          <button type="button" disabled={errors.length > 0} onClick={() => onTest(pieces)}>
+            Test this setup
+          </button>
+        )}
       </div>
       {saved.length > 0 && (
         <ul aria-label="Saved setups" className="saved">
