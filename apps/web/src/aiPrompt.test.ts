@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalog, resolveRuleset, startPosition } from "@apexchess/engine";
 import { describeSetup, positionCounts, requestPrompt, studyPrompt, testPrompt } from "./aiPrompt";
-import { presets, study } from "./presets";
+import { deepStudy, presets, study } from "./presets";
 import { testRows, type TestPlan } from "./setupTest";
 
 const ruleset = resolveRuleset(catalog, "standard");
@@ -117,10 +117,12 @@ describe("the prompt that asks an AI to run the test", () => {
 
 describe("the study prompt", () => {
   it("holds every preset's rate and the full table", () => {
-    const text = studyPrompt(ruleset, study, presets);
+    const text = studyPrompt(ruleset, study, presets, deepStudy);
     for (const p of presets) expect(text.split(p.name).length).toBeGreaterThan(3);
     expect(text).toContain(`${study.games} games`);
     expect(text).toMatch(/about \d points either way/);
+    expect(text).toContain(`${deepStudy.games} games`);
+    expect(text).toMatch(/\| Win rate, stronger computer \|/);
     expect(text).not.toMatch(/undefined|NaN/);
   });
 });

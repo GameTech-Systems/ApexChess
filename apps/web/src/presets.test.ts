@@ -8,7 +8,7 @@ import {
   parseSquare,
   resolveRuleset,
 } from "@apexchess/engine";
-import { presetName, presetRate, presets, presetVersus, study } from "./presets";
+import { deepStudy, presetName, presetRate, presets, presetVersus, study } from "./presets";
 
 const ruleset = resolveRuleset(catalog, "standard");
 
@@ -51,6 +51,10 @@ describe("the preset study", () => {
     );
     const n = presets.length;
     expect(study.games).toBe(((n * (n - 1)) / 2) * study.gamesPerPair);
+  });
+  it("was repeated by a computer that looks further ahead", () => {
+    expect(deepStudy.bot.depth).toBeGreaterThan(study.bot.depth);
+    expect(deepStudy.setups).toEqual(study.setups);
   });
   it("gives rates that add up, overall and for each pair", () => {
     const rates = presets.map((p) => presetRate(ruleset, p)!.rate);

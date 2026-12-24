@@ -5,7 +5,7 @@ import { percent, type Rate, type StudyResult } from "@apexchess/sim";
 import { requestPrompt, studyPrompt, testPrompt } from "./aiPrompt";
 import { Board } from "./Board";
 import { PageHead } from "./Page";
-import { presetRate, presets, presetVersus, study, type Preset } from "./presets";
+import { deepStudy, presetRate, presets, presetVersus, study, type Preset } from "./presets";
 import { loadSetups, type KeyValueStore } from "./savedSetups";
 import { SetupBuilder } from "./SetupBuilder";
 import {
@@ -96,15 +96,22 @@ export function CopyPrompt({
 export function PresetResults({
   ruleset,
   results = study,
+  deeper = deepStudy,
   onPlay,
   onTest,
 }: {
   ruleset: ResolvedRuleset;
   results?: StudyResult;
+  /** The study repeated by a stronger computer. */
+  deeper?: StudyResult;
   onPlay?: (preset: Preset) => void;
   onTest?: (preset: Preset) => void;
 }) {
-  const rated = presets.map((preset) => ({ preset, rate: presetRate(ruleset, preset, results) }));
+  const rated = presets.map((preset) => ({
+    preset,
+    rate: presetRate(ruleset, preset, results),
+    deepRate: presetRate(ruleset, preset, deeper),
+  }));
   const inStudy = rated.filter((r) => r.rate).map((r) => r.preset);
   const [standard] = presets;
   return (
@@ -116,8 +123,16 @@ export function PresetResults({
         half with each one as light. A draw counts as half a win, so 50% is even. They describe that
         computer, not people.
       </p>
+      {rated.some((r) => r.deepRate) && (
+        <p>
+          A stronger computer, between Medium and Hard, then played{" "}
+          {deeper.games.toLocaleString("en")} games of its own. The two rates can differ by 2 or 3
+          points through luck alone; a bigger gap means the setup does better or worse as play gets
+          stronger.
+        </p>
+      )}
       <ul className="preset-cards" aria-label="Presets">
-        {rated.map(({ preset, rate }) => {
+        {rated.map(({ preset, rate, deepRate }) => {
           const versusDefault = presetVersus(ruleset, preset, standard!, results);
           return (
             <li key={preset.id}>
@@ -134,6 +149,12 @@ export function PresetResults({
                     <div>
                       <dt>Against the {standard!.name.toLowerCase()}</dt>
                       <dd>{percent(versusDefault.rate)}</dd>
+                    </div>
+                  )}
+                  {deepRate && (
+                    <div>
+                      <dt>Stronger computer</dt>
+                      <dd>{percent(deepRate.rate)}</dd>
                     </div>
                   )}
                 </dl>
@@ -200,7 +221,7 @@ export function PresetResults({
           </tbody>
         </table>
       </div>
-      {onPlay && <CopyPrompt text={studyPrompt(ruleset, results, inStudy)} />}
+      {onPlay && <CopyPrompt text={studyPrompt(ruleset, results, inStudy, deeper)} />}
     </>
   );
 }
@@ -433,7 +454,7 @@ function SetupTest({
     <>
       <p>
         Play a setup against the presets, or against another one of your own, and see how it does.
-        The computer plays both sides here on your device, with the same strength as the study
+        The computer plays both sides here on your device, with the same strength as the main study
         above, so your numbers can be compared with the presets&apos;. Nothing is sent anywhere.
       </p>
       <div className="setup-test">

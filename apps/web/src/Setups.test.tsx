@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { catalog, mirrorSetup, randomSetup, resolveRuleset, seededRandom } from "@apexchess/engine";
-import { presets } from "./presets";
-import { Setups, TestTable, testChoices, testOpponents, timeLeft } from "./Setups";
+import { deepStudy, presets } from "./presets";
+import { PresetResults, Setups, TestTable, testChoices, testOpponents, timeLeft } from "./Setups";
 import { testRows } from "./setupTest";
 
 const ruleset = resolveRuleset(catalog, "standard");
@@ -18,6 +18,14 @@ describe("Setups page", () => {
     for (const p of presets) expect(cards).toContain(`<h3>${p.name.replace("'", "&#x27;")}</h3>`);
     expect(cards.match(/Win rate/g)).toHaveLength(presets.length);
     expect(cards.match(/Against the default/g)).toHaveLength(presets.length - 1);
+    expect(cards.match(/Stronger computer/g)).toHaveLength(presets.length);
+  });
+  it("shows no second rate when the stronger computer has not played a preset", () => {
+    const without = renderToStaticMarkup(
+      <PresetResults ruleset={ruleset} deeper={{ ...deepStudy, setups: [], pairs: [] }} />,
+    );
+    expect(without.match(/Win rate/g)).toHaveLength(presets.length);
+    expect(without).not.toMatch(/stronger computer/i);
   });
   it("shows every preset against every other", () => {
     const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
