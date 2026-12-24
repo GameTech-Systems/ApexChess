@@ -77,6 +77,8 @@ export interface Setup extends Ref {
   name: string;
   /** Square to piece id, written for light. */
   pieces: Record<string, string>;
+  /** One line for players: what is distinctive about it. */
+  description?: string;
   source: string;
   notes?: string;
 }

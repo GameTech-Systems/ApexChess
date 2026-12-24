@@ -1,0 +1,26 @@
+{
+  "id": "siege",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "Siege",
+  "pieces": {
+    "h1": "king",
+    "g1": "bishop",
+    "h2": "knight",
+    "f1": "pawn",
+    "g2": "queen",
+    "h3": "bishop",
+    "e1": "pawn",
+    "f2": "rook",
+    "g3": "rook",
+    "h4": "pawn",
+    "d1": "pawn",
+    "e2": "knight",
+    "f3": "pawn",
+    "g4": "pawn",
+    "h5": "pawn",
+    "e3": "pawn"
+  },
+  "description": "Rooks side by side ahead of the queen.",
+  "source": "Owner decision, 2026-12-23: approved as a preset with this name."
+}

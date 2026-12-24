@@ -1,0 +1,26 @@
+{
+  "id": "bishop-scout",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "Bishop Scout",
+  "pieces": {
+    "h1": "king",
+    "g1": "rook",
+    "h2": "rook",
+    "f1": "knight",
+    "g2": "queen",
+    "h3": "knight",
+    "e1": "pawn",
+    "f2": "pawn",
+    "g3": "pawn",
+    "h4": "pawn",
+    "d1": "pawn",
+    "e2": "pawn",
+    "f3": "bishop",
+    "g4": "pawn",
+    "h5": "pawn",
+    "f4": "bishop"
+  },
+  "description": "One bishop alone past the front chord, the other right behind it.",
+  "source": "Owner decision, 2026-12-23: approved as a preset with this name."
+}
