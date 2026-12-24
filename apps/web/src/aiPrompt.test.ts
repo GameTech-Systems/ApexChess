@@ -123,6 +123,8 @@ describe("the study prompt", () => {
     expect(text).toMatch(/about \d points either way/);
     expect(text).toContain(`${deepStudy.games} games`);
     expect(text).toMatch(/\| Win rate, stronger computer \|/);
+    expect(text.split("| Setup | Default | Wing Rooks |")).toHaveLength(3);
+    expect(text).toMatch(/stronger computer.*200 games for each pair, about 7 points either way/i);
     expect(text).not.toMatch(/undefined|NaN/);
   });
 });

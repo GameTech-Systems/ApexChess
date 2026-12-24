@@ -15,7 +15,7 @@ Date: 2026-12-23 · Status: presets decided by the owner; the study design is Cl
 - **Varied openings:** for the first 8 half-moves it plays, at random, any move scoring within 40 of its best (a pawn is worth 252). A first screening run without this showed why it is needed: a pair's games repeated one or two openings, so a single early tactic decided whole pairings (one setup scored 3% against the default) and 1,000 games would have looked far surer than they were. That run was thrown away and the screen repeated. The S15 report (0003) used the same repeating bot, so read its ranges as too narrow.
 - **Win rate** = (wins + draws / 2) / games, so a pair's two rates add up to 100%. This is 0003's "score"; the site calls it the win rate and says a draw is half a win. A preset's overall rate is over all its games, the same number against each opponent.
 - **Range:** 95% Wilson interval. A result is "clearly ahead" or "behind" when the whole range is on one side of 50%. With about 36 pairs, one or two may cross that line by luck.
-- **Check with a stronger computer:** `packages/sim/studies/presets-deep.json` repeats the study at depth 3, node cap 12000, 200 games per pair, to see whether the order holds. The plan was to report it here only; because the order moved, the app shows both rates (see Result).
+- **Check with a stronger computer:** `packages/sim/studies/presets-deep.json` repeats the study at depth 3, node cap 12000, 200 games per pair, to see whether the order holds. The plan was to report it here only; because the order moved, the app shows both studies, each named above its own table (see Result).
 - Results describe this computer, not people, and change no rule.
 
 ## Running it

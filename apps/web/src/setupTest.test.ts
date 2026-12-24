@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { catalog, resolveRuleset } from "@apexchess/engine";
+import { winRate } from "@apexchess/sim";
 import {
   addGame,
+  clearMargin,
   emptyTally,
   playRequest,
   runTest,
@@ -34,6 +36,19 @@ describe("testGames", () => {
       expect(games.filter((g) => g.opponent === o && g.asLight)).toHaveLength(2);
     expect(new Set(games.map((g) => g.seed)).size).toBe(8);
     expect(games.every((g) => g.seed >= 0 && g.seed < 2 ** 32)).toBe(true);
+  });
+});
+
+describe("clearMargin", () => {
+  it("is how far from 50% a result must be to count as clear", () => {
+    for (const games of [200, 1000]) {
+      const at = (points: number) => {
+        const wins = Math.round((games * (50 + points)) / 100);
+        return verdictOf(winRate([wins, 0, games - wins])!);
+      };
+      expect(at(clearMargin(games) + 0.5)).toBe("ahead");
+      expect(at(clearMargin(games) - 0.5)).toBe("close");
+    }
   });
 });
 

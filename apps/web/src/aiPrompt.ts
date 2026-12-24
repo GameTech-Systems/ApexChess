@@ -16,7 +16,7 @@ import {
   type ResolvedRuleset,
 } from "@apexchess/engine";
 import { addCounts, overall, percent, versus, winRate, type StudyResult } from "@apexchess/sim";
-import type { NamedSetup, TestPlan, TestRow } from "./setupTest";
+import { clearMargin, type NamedSetup, type TestPlan, type TestRow } from "./setupTest";
 
 const range = (r: { low: number; high: number }) => `${percent(r.low)} to ${percent(r.high)}`;
 /** Names are typed by players: keep them on one line and out of the table's syntax. */
@@ -270,7 +270,20 @@ export function studyPrompt(
   const n = s.setups.length;
   const deepIndex = s.setups.map((x) => deeper.setups.findIndex((d) => d.code === x.code));
   const total = (c: ReturnType<typeof overall>) => winRate(addCounts(c.light, c.dark))!;
-  const spread = Math.max(...s.pairs.map((p) => total(p).high - total(p).low)) / 2;
+  const pairs = (
+    r: StudyResult,
+  ) => `${r.gamesPerPair} games for each pair, about ${Math.round(clearMargin(r.gamesPerPair))} points either way:
+
+${table(
+  ["Setup", ...r.setups.map((x) => x.name)],
+  r.setups.map((x, i) => [
+    x.name,
+    ...r.setups.map((_, j) => {
+      const v = versus(r, i, j);
+      return v ? percent(total(v).rate) : "";
+    }),
+  ]),
+)}`;
   return `Below are results for ${n} starting setups of a chess variant, from a computer playing them against each other. Explain them to me in plain language.
 
 THE GAME
@@ -301,18 +314,11 @@ ${table(
   }),
 )}
 
-Each setup against each other one (the row's win rate against the column, about ${Math.ceil(100 * spread)} points either way):
+Each setup against each other one, in the two tables below: the row's win rate against the column.
 
-${table(
-  ["Setup", ...s.setups.map((x) => x.name)],
-  s.setups.map((x, i) => [
-    x.name,
-    ...s.setups.map((_, j) => {
-      const v = versus(s, i, j);
-      return v ? percent(total(v).rate) : "";
-    }),
-  ]),
-)}
+The first computer player, ${pairs(s)}
+
+The stronger computer player, ${pairs(deeper)}
 
 ${READING}
 
