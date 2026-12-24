@@ -1,0 +1,26 @@
+{
+  "id": "far-rook",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "Far Rook",
+  "pieces": {
+    "h1": "king",
+    "g1": "pawn",
+    "h2": "rook",
+    "f1": "knight",
+    "g2": "queen",
+    "h3": "bishop",
+    "e1": "pawn",
+    "f2": "bishop",
+    "g3": "pawn",
+    "h4": "pawn",
+    "d1": "pawn",
+    "e2": "pawn",
+    "f3": "knight",
+    "g4": "pawn",
+    "h5": "pawn",
+    "c1": "rook"
+  },
+  "description": "A pawn beside the king, and a rook alone at the far edge.",
+  "source": "Owner decision, 2026-12-23: add presets with a pawn next to the king. Arrangement chosen by the screening rule in docs/decisions/0008-preset-study.md; the owner confirms it and the name by merging."
+}
