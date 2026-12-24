@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { chooseSetup, seededRandom } from "./ai";
 import { catalog } from "./catalog";
 import { inCheck, legalMoves, makeMove, newGame, play, result, type GameState } from "./game";
-import { startPosition, type Move, type Position } from "./moves";
+import { attackedSquares, attacks, startPosition, type Move, type Position } from "./moves";
 import { resolveRuleset, type ResolvedRuleset, type Side } from "./rules";
 import { parseSquare, squareName } from "./setup";
 
@@ -78,6 +78,18 @@ describe.each(variants)("engine properties (%s)", (_name, ruleset) => {
     eachPosition(ruleset, 1, (game, moves) => {
       for (const m of moves)
         expect(inCheck(ruleset, makeMove(game.position, m), game.position.turn)).toBe(false);
+    });
+  });
+
+  it("a single square's attack check agrees with the full attack map", () => {
+    eachPosition(ruleset, 7, ({ position }) => {
+      for (const side of ["light", "dark"] as const) {
+        const map = attackedSquares(ruleset, position, side);
+        const wrong = Object.keys(position.squares).filter(
+          (sq) => attacks(ruleset, position, side, sq) !== map.has(sq),
+        );
+        expect(wrong).toEqual([]);
+      }
     });
   });
 

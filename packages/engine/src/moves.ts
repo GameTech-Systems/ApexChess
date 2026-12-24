@@ -54,35 +54,66 @@ function applies(m: Movement, edge: boolean, unmoved: boolean, params: Record<st
   return Object.entries(m.when ?? {}).every(([k, v]) => params[k] === v);
 }
 
-/** Visit every square each applicable movement entry of the piece on `from` reaches, stopping at the first occupied one. */
-function walk(
+/** One direction of one movement entry from a square: the squares it passes on an empty board, nearest first. */
+interface Line {
+  movement: Movement;
+  squares: string[];
+}
+
+interface Lines {
+  lines: Line[];
+  /** Every square a capture-capable line passes: what the piece could attack on an empty board. */
+  attacks: Set<string>;
+}
+
+/** Lines by piece, then square. */
+type LineTable = Record<string, Record<string, Lines>>;
+
+/** Lines per ruleset, side, and whether the piece has moved; worked out on first use. */
+const lineCache = new WeakMap<
+  ResolvedRuleset,
+  Record<Side, { moved: LineTable; unmoved: LineTable }>
+>();
+
+function linesFrom(
   ruleset: ResolvedRuleset,
-  pos: Position,
+  { side, piece }: PlacedPiece,
   from: string,
-  visit: (to: string, target: PlacedPiece | undefined, m: Movement) => void,
-) {
+  unmoved: boolean,
+): Lines {
+  let cache = lineCache.get(ruleset);
+  if (!cache) {
+    cache = { light: { moved: {}, unmoved: {} }, dark: { moved: {}, unmoved: {} } };
+    lineCache.set(ruleset, cache);
+  }
+  const table = unmoved ? cache[side].unmoved : cache[side].moved;
+  const bySquare = (table[piece] ??= {});
+  const hit = bySquare[from];
+  if (hit) return hit;
   const { board, parameters } = ruleset;
-  const { side, piece } = pos.squares[from]!;
   const rules = ruleset.pieces.pieces[piece];
   if (!rules) throw new Error(`piece ${piece} has no movement data`);
   const flip = board.sides[side].mirror === "rotate180" ? -1 : 1;
   const at = parseSquare(board, from);
   const edge = onFarEdge(board, side, at);
-  const unmoved = pos.unmoved.includes(from);
+  const lines: Line[] = [];
   for (const m of rules.moves) {
     if (!applies(m, edge, unmoved, parameters)) continue;
     for (const [df, dr] of m.steps) {
+      const squares: string[] = [];
       for (let n = 1; n <= (m.range ?? Infinity); n++) {
         const file = at.file + df * flip * n;
         const rank = at.rank + dr * flip * n;
         if (file < 0 || rank < 0 || file >= board.files || rank >= board.ranks) break;
-        const to = squareName({ file, rank });
-        const target = pos.squares[to];
-        visit(to, target, m);
-        if (target) break;
+        squares.push(squareName({ file, rank }));
       }
+      if (squares.length) lines.push({ movement: m, squares });
     }
   }
+  const attacks = new Set(
+    lines.filter((l) => l.movement.mode !== "move").flatMap((l) => l.squares),
+  );
+  return (bySquare[from] = { lines, attacks });
 }
 
 /** Every pseudo-legal move for the side to move (own-king safety is not checked). */
@@ -92,29 +123,37 @@ export function generateMoves(ruleset: ResolvedRuleset, pos: Position): Move[] {
   // D7: with firstMoveCaptures "forbidden", neither side captures on its first move.
   const captures = !(ruleset.parameters.firstMoveCaptures === "forbidden" && pos.ply < 2);
   const moves: Move[] = [];
-  const seen = new Set<string>();
 
-  for (const [from, { side: owner, piece }] of Object.entries(pos.squares)) {
-    if (owner !== side) continue;
+  for (const from in pos.squares) {
+    const placed = pos.squares[from]!;
+    if (placed.side !== side) continue;
+    const { piece } = placed;
+    const promotesTo = ruleset.pieces.pieces[piece]?.promotesTo;
+    // Two movement entries can reach the same square; the move counts once.
+    const seen = new Set<string>();
     const add = (to: string, captured?: string) => {
-      const promos = promotionSquares.includes(to)
-        ? (ruleset.pieces.pieces[piece]!.promotesTo ?? [])
-        : [];
+      if (seen.has(to)) return;
+      seen.add(to);
+      const promos = promotesTo && promotionSquares.includes(to) ? promotesTo : [];
       for (const promotion of promos.length ? promos : [undefined]) {
         const m: Move = { from, to, piece };
         if (captured) m.captured = captured;
         if (promotion) m.promotion = promotion;
-        const key = moveText(m);
-        if (seen.has(key)) continue;
-        seen.add(key);
         moves.push(m);
       }
     };
-    walk(ruleset, pos, from, (to, target, m) => {
-      if (!target) {
-        if (m.mode !== "capture") add(to);
-      } else if (target.side !== side && m.mode !== "move" && captures) add(to, target.piece);
-    });
+    for (const { movement, squares } of linesFrom(ruleset, placed, from, pos.unmoved.includes(from))
+      .lines) {
+      for (const to of squares) {
+        const target = pos.squares[to];
+        if (!target) {
+          if (movement.mode !== "capture") add(to);
+          continue;
+        }
+        if (target.side !== side && movement.mode !== "move" && captures) add(to, target.piece);
+        break;
+      }
+    }
   }
   return moves;
 }
@@ -125,11 +164,40 @@ export function generateMoves(ruleset: ResolvedRuleset, pos: Position): Move[] {
  */
 export function attackedSquares(ruleset: ResolvedRuleset, pos: Position, by: Side): Set<string> {
   const attacked = new Set<string>();
-  for (const [from, { side }] of Object.entries(pos.squares)) {
-    if (side !== by) continue;
-    walk(ruleset, pos, from, (to, _target, m) => {
-      if (m.mode !== "move") attacked.add(to);
-    });
+  for (const from in pos.squares) {
+    const placed = pos.squares[from]!;
+    if (placed.side !== by) continue;
+    for (const { movement, squares } of linesFrom(ruleset, placed, from, pos.unmoved.includes(from))
+      .lines) {
+      if (movement.mode === "move") continue;
+      for (const to of squares) {
+        attacked.add(to);
+        if (pos.squares[to]) break;
+      }
+    }
   }
   return attacked;
+}
+
+/** Whether the pieces of `by` attack `square`: the same answer as `attackedSquares`, sooner. */
+export function attacks(
+  ruleset: ResolvedRuleset,
+  pos: Position,
+  by: Side,
+  square: string,
+): boolean {
+  for (const from in pos.squares) {
+    const placed = pos.squares[from]!;
+    if (placed.side !== by) continue;
+    const reach = linesFrom(ruleset, placed, from, pos.unmoved.includes(from));
+    if (!reach.attacks.has(square)) continue;
+    for (const { movement, squares } of reach.lines) {
+      if (movement.mode === "move") continue;
+      for (const to of squares) {
+        if (to === square) return true;
+        if (pos.squares[to]) break;
+      }
+    }
+  }
+  return false;
 }

@@ -8,7 +8,7 @@ import {
   seededRandom,
 } from "@apexchess/engine";
 import { describe, expect, it } from "vitest";
-import { playGame, runShard, schedule, setupPool } from "./selfplay";
+import { playGame, runShard, schedule, setupPool, type Bot } from "./selfplay";
 
 const ruleset = resolveRuleset(catalog, "standard");
 const bot = { depth: 1, maxNodes: 300 };
@@ -45,6 +45,18 @@ describe("playGame", () => {
     expect(g.plies).toBe(6);
     expect(g.capped).toBe(true);
     expect(g.result).toEqual({ status: "ongoing" });
+  });
+
+  it("repeats itself without varied openings, and not with them", () => {
+    const firstMoves = (b: Bot) =>
+      new Set(
+        [1, 2, 3, 4, 5, 6].map((seed) =>
+          playGame(ruleset, d, d, b, seededRandom(seed), 2).record.moves.join(" "),
+        ),
+      ).size;
+    const deep = { depth: 2, maxNodes: 3000 };
+    expect(firstMoves(deep)).toBeLessThan(3);
+    expect(firstMoves({ ...deep, opening: { plies: 2, margin: 40 } })).toBeGreaterThan(4);
   });
 
   it("keeps a record that replays to the same game", () => {

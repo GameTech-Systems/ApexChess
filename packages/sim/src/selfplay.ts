@@ -20,6 +20,11 @@ import {
 export interface Bot {
   depth: number;
   maxNodes: number;
+  /**
+   * Varied openings: for the first `plies` half-moves of a game, any move scoring within `margin`
+   * of the best is played, at random. Without it a setup's games repeat a handful of openings.
+   */
+  opening?: { plies: number; margin: number };
 }
 
 export interface RunConfig {
@@ -82,8 +87,10 @@ export function playGame(
   let game = newGame(ruleset, startPosition(ruleset, light, dark));
   const record = newRecord(ruleset, light, dark);
   let r = result(ruleset, game);
+  const { depth, maxNodes, opening } = bot;
   while (r.status === "ongoing" && record.moves.length < maxPlies) {
-    const move = bestMove(ruleset, game, { ...bot, random })!;
+    const margin = opening && record.moves.length < opening.plies ? opening.margin : undefined;
+    const move = bestMove(ruleset, game, { depth, maxNodes, random, margin })!;
     game = play(ruleset, game, move);
     record.moves.push(moveText(move));
     r = result(ruleset, game);
