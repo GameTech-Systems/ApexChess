@@ -24,8 +24,11 @@ describe("Setups page", () => {
     expect(table.match(/<td/g)).toHaveLength(presets.length ** 2);
     expect(table.match(/class="self"/g)).toHaveLength(presets.length);
   });
-  it("offers the test and both ways to use the prompt", () => {
+  it("offers the test, a prompt for an AI to run it, and both ways to use a prompt", () => {
     expect(html).toContain("Start the test");
+    expect(html).toContain("Copy test prompt");
+    expect(html).toContain("Build one to test");
+    expect(html).toContain("Build one to play against");
     expect(html).toContain("Copy AI prompt");
     expect(html).toContain("See the prompt");
   });
@@ -53,6 +56,21 @@ describe("test opponents", () => {
     expect(testOpponents(ruleset, own.pieces, choices, "default")).toHaveLength(1);
     const mirrored = mirrorSetup(ruleset.board, "light", presets[0]!.pieces);
     expect(testOpponents(ruleset, mirrored, choices, "default")).toEqual([]);
+  });
+});
+
+describe("test choices", () => {
+  it("can be two setups of the player's own", () => {
+    const second = { name: "Second", pieces: randomSetup(ruleset, seededRandom(4)) };
+    const choices = testChoices([own, second]);
+    expect(testOpponents(ruleset, own.pieces, choices, "own:Second")).toEqual([second]);
+  });
+  it("tell a player's setup apart from a preset or another with the same name", () => {
+    const names = testChoices([own, { ...own }, { ...own, name: "Outrider" }]).map(
+      (c) => c.setup.name,
+    );
+    expect(names.slice(0, 3)).toEqual(["Mine", "Mine (2)", "Outrider (2)"]);
+    expect(new Set(names).size).toBe(names.length);
   });
 });
 

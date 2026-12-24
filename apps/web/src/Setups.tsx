@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canonicalSetupId, type Pieces, type ResolvedRuleset } from "@apexchess/engine";
 import { percent, type Rate, type StudyResult } from "@apexchess/sim";
-import { studyPrompt, testPrompt } from "./aiPrompt";
+import { requestPrompt, studyPrompt, testPrompt } from "./aiPrompt";
 import { Board } from "./Board";
 import { PageHead } from "./Page";
 import { presetRate, presets, presetVersus, study, type Preset } from "./presets";
@@ -53,7 +53,20 @@ function SetupPicture({ ruleset, name, pieces }: { ruleset: ResolvedRuleset } & 
 }
 
 /** Copies a prompt for any AI chat; the text can also be read and copied by hand. */
-export function CopyPrompt({ text }: { text: string }) {
+export function CopyPrompt({
+  text,
+  label = "Copy AI prompt",
+  copiedLabel = "AI prompt copied",
+  hint = "Paste it into any AI chat for a plain-language explanation of these results.",
+  pasteHint = "Paste it into any AI chat.",
+}: {
+  text: string;
+  label?: string;
+  copiedLabel?: string;
+  hint?: string;
+  /** Shown once the prompt is copied. */
+  pasteHint?: string;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "refused">("idle");
   useEffect(() => setState("idle"), [text]);
   return (
@@ -62,14 +75,14 @@ export function CopyPrompt({ text }: { text: string }) {
         type="button"
         onClick={async () => setState((await copyText(text)) ? "copied" : "refused")}
       >
-        {state === "copied" ? "AI prompt copied" : "Copy AI prompt"}
+        {state === "copied" ? copiedLabel : label}
       </button>
       <span className="hint" role="status">
         {state === "refused"
           ? "Your browser did not allow copying. Open the prompt below and copy it by hand."
           : state === "copied"
-            ? "Paste it into any AI chat."
-            : "Paste it into any AI chat for a plain-language explanation of these results."}
+            ? pasteHint
+            : hint}
       </span>
       <details>
         <summary>See the prompt</summary>
@@ -249,10 +262,23 @@ export function timeLeft(done: number, total: number, ms: number): string | unde
 
 const ALL = "all";
 
-/** The setups a test can use: the player's own first, then the presets. */
+/**
+ * The setups a test can use: the player's own first, then the presets. Each has its own name, so
+ * results never mix up a player's "Outrider" and the preset.
+ */
 export function testChoices(own: NamedSetup[]): { key: string; setup: NamedSetup; own: boolean }[] {
+  const taken = new Set(presets.map((p) => p.name));
+  const unique = (name: string) => {
+    let free = name;
+    for (let n = 2; taken.has(free); n++) free = `${name} (${n})`;
+    taken.add(free);
+    return free;
+  };
   return [
-    ...own.map((setup, i) => ({ key: `own-${i}`, setup, own: true })),
+    ...own.map(({ name, pieces }) => {
+      const free = unique(name);
+      return { key: `own:${free}`, setup: { name: free, pieces }, own: true };
+    }),
     ...presets.map((p) => ({
       key: p.id,
       setup: { name: p.name, pieces: p.pieces },
@@ -283,6 +309,10 @@ interface Run {
   state: "running" | "stopped" | "done" | "failed";
 }
 
+/** Names for setups built here and not saved, one for each side of a test. */
+const BUILT = { mine: "Your setup", against: "Your second setup" } as const;
+type TestSide = keyof typeof BUILT;
+
 function SetupTest({
   ruleset,
   store,
@@ -296,12 +326,22 @@ function SetupTest({
   /** Told when a test starts and ends. */
   onRunning: (running: boolean) => void;
 }) {
-  const [built, setBuilt] = useState<NamedSetup | undefined>(() =>
-    initial && !presets.some((p) => p.pieces === initial.pieces) ? initial : undefined,
+  const [built, setBuilt] = useState<Partial<Record<TestSide, Pieces>>>(() =>
+    initial && !presets.some((p) => p.pieces === initial.pieces) ? { mine: initial.pieces } : {},
   );
-  const [building, setBuilding] = useState(false);
+  const [building, setBuilding] = useState<TestSide>();
   const [saved, setSaved] = useState(() => loadSetups(store));
-  const choices = useMemo(() => testChoices([...(built ? [built] : []), ...saved]), [built, saved]);
+  const choices = useMemo(
+    () =>
+      testChoices([
+        ...(["mine", "against"] as const).flatMap((side) => {
+          const pieces = built[side];
+          return pieces ? [{ name: BUILT[side], pieces }] : [];
+        }),
+        ...saved,
+      ]),
+    [built, saved],
+  );
   const keyOf = (pieces: Pieces) => choices.find((c) => c.setup.pieces === pieces)?.key;
   const [mineKey, setMineKey] = useState(
     () => (initial && keyOf(initial.pieces)) ?? choices[0]!.key,
@@ -315,8 +355,18 @@ function SetupTest({
   const running = run?.state === "running";
   useEffect(() => onRunning(running), [running, onRunning]);
 
-  const mine = (choices.find((c) => c.key === mineKey) ?? choices[0]!).setup;
-  const against = testOpponents(ruleset, mine.pieces, choices, againstKey);
+  // A saved setup can be deleted in the builder while it is chosen here.
+  const mineChoice = choices.find((c) => c.key === mineKey) ?? choices[0]!;
+  const againstChoice = choices.find((c) => c.key === againstKey);
+  const mine = mineChoice.setup;
+  const against = useMemo(
+    () => testOpponents(ruleset, mine.pieces, choices, againstChoice?.key ?? ALL),
+    [ruleset, mine, choices, againstChoice],
+  );
+  const request = useMemo(
+    () => (against.length ? requestPrompt(ruleset, mine, against) : undefined),
+    [ruleset, mine, against],
+  );
 
   const start = () => {
     stop.current?.();
@@ -351,24 +401,30 @@ function SetupTest({
     );
   };
 
-  if (building)
+  if (building) {
+    const other = building === "against";
     return (
-      <SetupBuilder
-        ruleset={ruleset}
-        title="Build a setup to test"
-        presets={presets}
-        store={store}
-        initial={mine.pieces}
-        doneLabel="Test this setup"
-        onDone={(pieces) => {
-          const setup = { name: "Your setup", pieces };
-          setBuilt(setup);
-          setSaved(loadSetups(store));
-          setMineKey("own-0");
-          setBuilding(false);
-        }}
-      />
+      <>
+        <button type="button" onClick={() => setBuilding(undefined)}>
+          Back to the test
+        </button>
+        <SetupBuilder
+          ruleset={ruleset}
+          title={other ? "Build a setup to play against" : "Build a setup to test"}
+          presets={presets}
+          store={store}
+          initial={other ? againstChoice?.setup.pieces : mine.pieces}
+          doneLabel={other ? "Play against this setup" : "Test this setup"}
+          onDone={(pieces) => {
+            setBuilt((b) => ({ ...b, [building]: pieces }));
+            setSaved(loadSetups(store));
+            (other ? setAgainstKey : setMineKey)(`own:${BUILT[building]}`);
+            setBuilding(undefined);
+          }}
+        />
+      </>
     );
+  }
 
   const rows = run ? testRows(run.plan, run.tallies) : [];
   const total = run ? run.plan.games * run.plan.against.length : 0;
@@ -376,26 +432,32 @@ function SetupTest({
   return (
     <>
       <p>
-        Play a setup against any other and see how it does. The computer plays both sides here on
-        your device, with the same strength as the study above, so your numbers can be compared with
-        the presets&apos;. Nothing is sent anywhere.
+        Play a setup against the presets, or against another one of your own, and see how it does.
+        The computer plays both sides here on your device, with the same strength as the study
+        above, so your numbers can be compared with the presets&apos;. Nothing is sent anywhere.
       </p>
       <div className="setup-test">
-        <SetupPicture ruleset={ruleset} name={mine.name} pieces={mine.pieces} />
-        <div className="setup-test-form">
+        <div className="setup-test-side">
           <label className="field">
             Setup to test
-            <select value={mineKey} disabled={running} onChange={(e) => setMineKey(e.target.value)}>
+            <select
+              value={mineChoice.key}
+              disabled={running}
+              onChange={(e) => setMineKey(e.target.value)}
+            >
               <Choices choices={choices} />
             </select>
           </label>
-          <button type="button" disabled={running} onClick={() => setBuilding(true)}>
-            Change it or build your own
+          <button type="button" disabled={running} onClick={() => setBuilding("mine")}>
+            Build one to test
           </button>
+          <SetupPicture ruleset={ruleset} name={mine.name} pieces={mine.pieces} />
+        </div>
+        <div className="setup-test-side">
           <label className="field">
             Against
             <select
-              value={againstKey}
+              value={againstChoice?.key ?? ALL}
               disabled={running}
               onChange={(e) => setAgainstKey(e.target.value)}
             >
@@ -403,39 +465,53 @@ function SetupTest({
               <Choices choices={choices} />
             </select>
           </label>
-          <label className="field">
-            Games against each
-            <select
-              value={games}
-              disabled={running}
-              onChange={(e) => setGames(Number(e.target.value))}
-            >
-              {TEST_SIZES.map((n, i) => (
-                <option key={n} value={n}>
-                  {n} ({["a quick look", "a fair test", "a thorough test"][i]})
-                </option>
-              ))}
-            </select>
-          </label>
-          {!against.length && (
-            <p role="alert">Those are the same setup, or mirror images. Pick two different ones.</p>
-          )}
-          {running ? (
-            <button
-              type="button"
-              onClick={() => {
-                stop.current?.();
-                setRun((r) => r && { ...r, state: "stopped" });
-              }}
-            >
-              Stop the test
-            </button>
+          <button type="button" disabled={running} onClick={() => setBuilding("against")}>
+            Build one to play against
+          </button>
+          {againstChoice ? (
+            <SetupPicture
+              ruleset={ruleset}
+              name={againstChoice.setup.name}
+              pieces={againstChoice.setup.pieces}
+            />
           ) : (
-            <button type="button" className="primary" disabled={!against.length} onClick={start}>
-              Start the test
-            </button>
+            <p className="hint">{against.map((s) => s.name).join(", ")}.</p>
           )}
         </div>
+      </div>
+      {!request && (
+        <p role="alert">Those are the same setup, or mirror images. Pick two different ones.</p>
+      )}
+      <div className="setup-test-form">
+        <label className="field">
+          Games against each
+          <select
+            value={games}
+            disabled={running}
+            onChange={(e) => setGames(Number(e.target.value))}
+          >
+            {TEST_SIZES.map((n, i) => (
+              <option key={n} value={n}>
+                {n} ({["a quick look", "a fair test", "a thorough test"][i]})
+              </option>
+            ))}
+          </select>
+        </label>
+        {running ? (
+          <button
+            type="button"
+            onClick={() => {
+              stop.current?.();
+              setRun((r) => r && { ...r, state: "stopped" });
+            }}
+          >
+            Stop the test
+          </button>
+        ) : (
+          <button type="button" className="primary" disabled={!request} onClick={start}>
+            Start the test
+          </button>
+        )}
       </div>
       {run && (
         <section aria-label="Your test" className="test-results">
@@ -462,9 +538,27 @@ function SetupTest({
             </p>
           )}
           {rows.length > 0 && !running && (
-            <CopyPrompt text={testPrompt(ruleset, run.plan, rows, study.bot)} />
+            <CopyPrompt text={testPrompt(ruleset, run.plan, rows, study.bot, study)} />
           )}
         </section>
+      )}
+      {request && (
+        <>
+          <h3>Have an AI run the test</h3>
+          <p>
+            This prompt holds the full rules and the setups chosen above, and asks an AI to play the
+            games itself and explain the result. It needs an AI that can run code; any other is told
+            to say so instead of making up numbers. The AI writes its own computer player, so expect
+            its win rates to differ from ours.
+          </p>
+          <CopyPrompt
+            text={request}
+            label="Copy test prompt"
+            copiedLabel="Test prompt copied"
+            hint="For an AI chat that can run code."
+            pasteHint="Paste it into an AI chat that can run code."
+          />
+        </>
       )}
     </>
   );
@@ -504,7 +598,7 @@ export function Setups({
 }) {
   const [chosen, setChosen] = useState<{ setup?: NamedSetup; n: number }>(() => ({
     n: 0,
-    ...(initial && { setup: { name: "Your setup", pieces: initial } }),
+    ...(initial && { setup: { name: BUILT.mine, pieces: initial } }),
   }));
   const [running, setRunning] = useState(false);
   const mayStop = () => !running || window.confirm("Stop the test that is running?");
