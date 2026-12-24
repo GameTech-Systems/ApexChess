@@ -8,6 +8,7 @@ import {
 } from "@apexchess/engine";
 import { addCounts, overall, versus, winRate, type Rate, type StudyResult } from "@apexchess/sim";
 import presetStudy from "../../../packages/sim/studies/results/presets.json";
+import presetDeepStudy from "../../../packages/sim/studies/results/presets-deep.json";
 
 export interface Preset {
   id: string;
@@ -26,6 +27,8 @@ export const presets: Preset[] = catalog.setups
   }));
 
 export const study = presetStudy as unknown as StudyResult;
+/** The same study, smaller, by a computer that looks one half-move further ahead. */
+export const deepStudy = presetDeepStudy as unknown as StudyResult;
 
 /** The preset's place in the study, or -1 if it was not in it or has changed since. */
 function studyIndex(s: StudyResult, ruleset: ResolvedRuleset, preset: Preset): number {

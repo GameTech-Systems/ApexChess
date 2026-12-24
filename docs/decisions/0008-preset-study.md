@@ -15,7 +15,7 @@ Date: 2026-12-23 · Status: presets decided by the owner; the study design is Cl
 - **Varied openings:** for the first 8 half-moves it plays, at random, any move scoring within 40 of its best (a pawn is worth 252). A first screening run without this showed why it is needed: a pair's games repeated one or two openings, so a single early tactic decided whole pairings (one setup scored 3% against the default) and 1,000 games would have looked far surer than they were. That run was thrown away and the screen repeated. The S15 report (0003) used the same repeating bot, so read its ranges as too narrow.
 - **Win rate** = (wins + draws / 2) / games, so a pair's two rates add up to 100%. This is 0003's "score"; the site calls it the win rate and says a draw is half a win. A preset's overall rate is over all its games, the same number against each opponent.
 - **Range:** 95% Wilson interval. A result is "clearly ahead" or "behind" when the whole range is on one side of 50%. With about 36 pairs, one or two may cross that line by luck.
-- **Check with a stronger computer:** `packages/sim/studies/presets-deep.json` repeats the study at depth 3, node cap 12000, 200 games per pair, to see whether the order holds. It is reported here, not in the app.
+- **Check with a stronger computer:** `packages/sim/studies/presets-deep.json` repeats the study at depth 3, node cap 12000, 200 games per pair, to see whether the order holds. The plan was to report it here only; because the order moved, the app shows both rates (see Result).
 - Results describe this computer, not people, and change no rule.
 
 ## Running it
@@ -46,3 +46,19 @@ Siege | 42.7% | 51%
 Wing Knights | 42.5% | 44%
 
 Overall rates are within about 1 point. Light won 50.6% over all games. 19% of games were drawn and 38 reached 400 half-moves.
+
+### With the stronger computer (7,200 games)
+
+| Preset | Win rate | Main study |
+|---|---|---|
+| Wing Rooks | 61.9% | 54.2% |
+| Outrider | 56.5% | 62.9% |
+| King's Guard | 52.6% | 56.9% |
+| Twin Rooks | 49.7% | 50.5% |
+| Wing Knights | 49.4% | 42.5% |
+| Siege | 46.8% | 42.7% |
+| Bishop Scout | 45.3% | 48.3% |
+| Default | 44.9% | 46.4% |
+| Far Rook | 42.9% | 45.5% |
+
+Rates are within about 2.5 points. The order holds only in part: the same three setups lead and the default stays below 50%, but Wing Rooks passes Outrider, and Wing Knights climbs from last to the middle. Of the 14 pairs that are clear in both studies, 13 go the same way; Twin Rooks against Wing Knights turns around. So a rate belongs to the strength of play it was measured at, and no preset was dropped or changed because of it. Light won 50.6%, 17% of games were drawn, and 7 reached 400 half-moves.

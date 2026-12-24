@@ -1028,7 +1028,8 @@ main.page > .setups {
 }
 .preset-cards dl {
   display: flex;
-  gap: 1.5rem;
+  align-items: end;
+  gap: 1.25rem;
   margin: 0.5rem 0 0.6rem;
 }
 .preset-cards dt {

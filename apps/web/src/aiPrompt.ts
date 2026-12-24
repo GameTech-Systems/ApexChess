@@ -265,8 +265,10 @@ export function studyPrompt(
   ruleset: ResolvedRuleset,
   s: StudyResult,
   setups: NamedSetup[],
+  deeper: StudyResult,
 ): string {
   const n = s.setups.length;
+  const deepIndex = s.setups.map((x) => deeper.setups.findIndex((d) => d.code === x.code));
   const total = (c: ReturnType<typeof overall>) => winRate(addCounts(c.light, c.dark))!;
   const spread = Math.max(...s.pairs.map((p) => total(p).high - total(p).low)) / 2;
   return `Below are results for ${n} starting setups of a chess variant, from a computer playing them against each other. Explain them to me in plain language.
@@ -278,21 +280,23 @@ THE SETUPS (squares as light; dark's are the same, turned around the center of t
 ${setupLines(ruleset, setups)}
 
 THE STUDY
-${s.games} games: ${s.gamesPerPair} for each pair of setups, half with each one as light. The same computer player, looking ${s.bot.depth} turns ahead, played both sides.
+${s.games} games: ${s.gamesPerPair} for each pair of setups, half with each one as light. The same computer player, looking ${s.bot.depth} turns ahead, played both sides. A stronger computer player, looking ${deeper.bot.depth} turns ahead, then repeated it with ${deeper.games} games, so its rates are less exact.
 
 Each setup against all the others:
 
 ${table(
-  ["Setup", "Win rate", "95% range", "As light", "As dark"],
+  ["Setup", "Win rate", "95% range", "As light", "As dark", "Win rate, stronger computer"],
   s.setups.map((x, i) => {
     const o = overall(s, i);
     const r = total(o);
+    const d = deepIndex[i]!;
     return [
       x.name,
       percent(r.rate, 1),
       `${percent(r.low, 1)} to ${percent(r.high, 1)}`,
       percent(winRate(o.light)!.rate, 1),
       percent(winRate(o.dark)!.rate, 1),
+      d < 0 ? "not played" : percent(total(overall(deeper, d)).rate, 1),
     ];
   }),
 )}
@@ -314,7 +318,7 @@ ${READING}
 
 WHAT I WANT TO KNOW
 1. Which setups are clearly stronger or weaker, and which are about even?
-2. Are there surprises, such as a setup that beats a stronger one?
+2. Which setups do better or worse when the computer is stronger, and are there other surprises, such as a setup that beats a stronger one?
 3. Does playing light or dark matter?
 4. Which setups would make a fair game between two friends, and which suit a stronger player giving a weaker one a head start?
 
