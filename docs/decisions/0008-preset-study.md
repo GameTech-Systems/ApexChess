@@ -25,3 +25,19 @@ A changed study file on a branch starts `.github/workflows/study.yml`: 16 machin
 ## Setup test in the app
 
 `apps/web/src/setupTest.ts` plays the same computer on the player's device and counts the same way. It stores and sends nothing. "Copy AI prompt" makes text with the setups, the table and how to read it, to paste into any AI chat.
+
+## Result (2026-12-23, 36,000 games)
+
+Preset | Win rate | Against the default
+---|---|---
+Outrider | 62.9% | 63%
+King's Guard | 56.9% | 63%
+Wing Rooks | 54.2% | 56%
+Twin Rooks | 50.5% | 53%
+Bishop Scout | 48.3% | 46%
+Default | 46.4% |
+Far Rook | 45.5% | 53%
+Siege | 42.7% | 51%
+Wing Knights | 42.5% | 44%
+
+Overall rates are within about 1 point. Light won 50.6% over all games. 19% of games were drawn and 38 reached 400 half-moves.
