@@ -17,6 +17,7 @@
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.json --noEmit",
     "validate:rules": "node scripts/validate-rules.mjs",
     "sim": "pnpm --filter @apexchess/sim sim",
+    "study": "pnpm --filter @apexchess/sim study",
     "review:outside": "node scripts/outside-review.mjs"
   },
   "devDependencies": {
