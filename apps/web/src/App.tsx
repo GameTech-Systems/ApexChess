@@ -31,6 +31,7 @@ import { useOnline } from "./offline";
 import { Online } from "./Online";
 import { loadTicket, parseRoomHash, saveTicket } from "./online";
 import type { PieceStyle } from "./PieceIcon";
+import { presetName, presets } from "./presets";
 import { Promotion, type PendingPromotion } from "./Promotion";
 import { clearGame, loadGame, saveGame } from "./savedGame";
 import type { KeyValueStore } from "./savedSetups";
@@ -48,6 +49,7 @@ import { Tutorial } from "./Tutorial";
 import { EASIEST_LEVEL } from "./tutorial";
 import { piecesInDanger, undoMoves } from "./playAids";
 import { SetupBuilder } from "./SetupBuilder";
+import { Setups } from "./Setups";
 import { DEFAULT_LEVEL, levels, thinkMove, type Level } from "./computer";
 import { seatOf, setupsForGame } from "./seats";
 import {
@@ -61,9 +63,6 @@ import "./board.css";
 
 const ruleset = resolveRuleset(catalog, "standard");
 const current = { id: ruleset.id, version: ruleset.version };
-const presets = catalog.setups
-  .filter((s) => s.status === "official")
-  .map((s) => ({ name: s.name, pieces: s.pieces }));
 const defaultSetup = ruleset.setup.default.pieces;
 const store = (() => {
   try {
@@ -108,6 +107,10 @@ export function App({
   );
   const [setupChoice, setSetupChoice] = useState<SetupChoice>(initialSetup);
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
+  // A setup picked on the Setups page: the next computer game starts with it.
+  const [picked, setPicked] = useState<Pieces>();
+  // A setup sent from the builder to the Setups page's test.
+  const [toTest, setToTest] = useState<Pieces>();
   // A game carried on from a replay (D26); used by the computer and two-player screens until cleared.
   const [resume, setResume] = useState<Resume>();
   // Pages opened over the current view; closing one goes back to what was under it.
@@ -140,7 +143,14 @@ export function App({
     clearHash();
     setShared(undefined);
   };
-  const open = (panel: Panel) => setPanels((p) => [...p.filter((x) => x !== panel), panel]);
+  const open = (panel: Panel) => {
+    if (panel === "setups") setToTest(undefined);
+    setPanels((p) => [...p.filter((x) => x !== panel), panel]);
+  };
+  const testSetup = (pieces: Pieces) => {
+    open("setups");
+    setToTest(pieces);
+  };
   const close = () => setPanels((p) => p.slice(0, -1));
   const panel = panels.at(-1);
   const online = useOnline();
@@ -316,6 +326,7 @@ export function App({
           presets={presets}
           store={storage}
           initial={shared.pieces}
+          onTest={testSetup}
           onDone={closeShared}
         />
       </main>
@@ -346,6 +357,7 @@ export function App({
           onStart={(opponent, setup, lvl) => {
             if (opponent !== "online" && !mayReplace()) return;
             setResume(undefined);
+            setPicked(undefined);
             setSetupChoice(setup);
             setLevel(lvl);
             setMode(opponent);
@@ -383,6 +395,8 @@ export function App({
         <VsComputer
           level={level}
           useDefault={setupChoice === "default"}
+          picked={picked}
+          onTest={testSetup}
           resume={resume}
           onChangeSetups={() => setMode(undefined)}
           onBusy={setBusy}
@@ -391,6 +405,7 @@ export function App({
       ) : (
         <HotSeat
           useDefault={setupChoice === "default"}
+          onTest={testSetup}
           resume={resume}
           onBusy={setBusy}
           onKeep={keep}
@@ -407,16 +422,48 @@ export function App({
     setEvents(undefined);
     setPanels([]);
     setResume(undefined);
+    setPicked(undefined);
     setSetupChoice("default");
     setLevel(EASIEST_LEVEL);
     setMode("computer");
     setRound((n) => n + 1);
   };
+  const playPicked = (pieces: Pieces) => {
+    if (busy.current ? !window.confirm(busy.current) : !mayReplace()) return;
+    clearHash();
+    busy.current = undefined;
+    setShared(undefined);
+    setEvents(undefined);
+    setInvite(undefined);
+    setPanels([]);
+    setResume(undefined);
+    setPicked(pieces);
+    setSetupChoice("custom");
+    setMode("computer");
+    setRound((n) => n + 1);
+  };
 
   if (panel === "rules")
-    page = <Rules ruleset={ruleset} onClose={close} onTutorial={() => open("tutorial")} />;
+    page = (
+      <Rules
+        ruleset={ruleset}
+        onClose={close}
+        onTutorial={() => open("tutorial")}
+        onSetups={() => open("setups")}
+      />
+    );
   else if (panel === "tutorial")
     page = <Tutorial ruleset={ruleset} store={storage} onClose={close} onPlay={playFromTutorial} />;
+  else if (panel === "setups")
+    page = (
+      <Setups
+        ruleset={ruleset}
+        store={storage}
+        initial={toTest}
+        onClose={close}
+        onPlay={playPicked}
+      />
+    );
   else if (panel === "privacy") page = <Privacy onClose={close} />;
   else if (panel === "terms") page = <Terms onClose={close} />;
   else if (panel === "about") page = <About onClose={close} onOpen={open} />;
@@ -500,10 +547,15 @@ export function App({
   );
 }
 
-/** The player builds a setup (or takes the default); the computer picks a legal preset, revealed when the game starts. */
+/**
+ * The player builds a setup, picks one, or takes the default. Against the default the computer
+ * plays the default too; otherwise it picks a legal preset, revealed when the game starts.
+ */
 function VsComputer({
   level,
   useDefault,
+  picked,
+  onTest,
   resume: resumeFrom,
   onChangeSetups,
   onBusy,
@@ -511,6 +563,9 @@ function VsComputer({
 }: {
   level: Level;
   useDefault?: boolean;
+  /** The player's setup, already chosen on the Setups page. */
+  picked?: Pieces;
+  onTest?: (pieces: Pieces) => void;
   resume?: Resume;
   onChangeSetups: () => void;
   onBusy?: (why: string | undefined) => void;
@@ -525,7 +580,11 @@ function VsComputer({
   // Changing setups ends the carried-on game: later games start fresh.
   const [resume, setResume] = useState(resumeFrom);
   const [setups, setSetups] = useState<[Pieces, Pieces] | undefined>(() =>
-    resume ? resume.setups : useDefault ? [defaultSetup, computerSetup()] : undefined,
+    resume
+      ? resume.setups
+      : useDefault
+        ? [defaultSetup, defaultSetup]
+        : picked && [picked, computerSetup()],
   );
   if (!setups) {
     return (
@@ -537,6 +596,7 @@ function VsComputer({
           store={store}
           side={seatOf(0, 0)}
           doneLabel="Start the game"
+          onTest={onTest}
           onDone={(pieces) => setSetups([pieces, computerSetup()])}
         />
       </main>
@@ -546,7 +606,7 @@ function VsComputer({
     <Game
       setups={setups}
       onChangeSetups={
-        useDefault || resume
+        useDefault || picked || resume
           ? () => {
               setResume(undefined);
               setSetups(undefined);
@@ -564,11 +624,13 @@ function VsComputer({
 /** D14: each player builds a setup from their own seat while the other looks away; both are revealed at the start. */
 function HotSeat({
   useDefault,
+  onTest,
   resume: resumeFrom,
   onBusy,
   onKeep,
 }: {
   useDefault?: boolean;
+  onTest?: (pieces: Pieces) => void;
   resume?: Resume;
   onBusy?: (why: string | undefined) => void;
   onKeep?: Keep;
@@ -591,6 +653,7 @@ function HotSeat({
           store={store}
           side={side}
           doneLabel={player === 0 ? "Done: hand over to Player 2" : "Start the game"}
+          onTest={onTest}
           onDone={(pieces) => setBuilt([...built, pieces])}
         />
       </main>
@@ -651,6 +714,11 @@ export function Game({
   const [showReplay, setShowReplay] = useState(false);
   const [copied, setCopied] = useState(false);
   const random = useMemo(newRandom, []);
+  const setupNames = useMemo(() => {
+    const [a, b] = setups.map((s) => presetName(ruleset, s) ?? "custom");
+    if (computer) return ` Your setup: ${a}. The computer's: ${b}.`;
+    return ` Setups: ${a} and ${b}.`;
+  }, [setups, computer]);
 
   const game = useMemo(() => follow(ruleset, record), [record]);
   const res = result(ruleset, game);
@@ -783,6 +851,7 @@ export function Game({
           {computer
             ? `You play ${seatOf(0, games)}, the computer (${levels[computer].label}) plays ${seatOf(1, games)}.`
             : `Player 1 plays ${seatOf(0, games)}, Player 2 plays ${seatOf(1, games)}.`}
+          {setupNames}
         </p>
         {pending && (
           <Promotion pending={pending} moves={moves} onChoose={commit} onCancel={cancelPromotion} />

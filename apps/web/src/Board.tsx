@@ -1,7 +1,14 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Board as BoardData, PieceSet, Position, Side } from "@apexchess/engine";
-import { squareName } from "@apexchess/engine";
-import { lowerEdge, squareCenter, squareColor, viewBoxFor, type Point } from "./boardLayout";
+import { chordOf, squareName } from "@apexchess/engine";
+import {
+  lowerEdge,
+  nearViewBox,
+  squareCenter,
+  squareColor,
+  viewBoxFor,
+  type Point,
+} from "./boardLayout";
 import { PieceIcon, type PieceStyle } from "./PieceIcon";
 
 export interface BoardProps {
@@ -29,6 +36,8 @@ export interface BoardProps {
   coordinates?: boolean;
   /** How pieces are drawn (default figures). */
   look?: PieceStyle;
+  /** Show only the seat's nearest chords: this many, counted from the corner. */
+  chords?: number;
   /** Accessible name; defaults to the seat. */
   label?: string;
   /** Extra drawing on top of the board, in board units (see boardLayout). */
@@ -66,13 +75,18 @@ export function Board({
   fixed,
   coordinates = true,
   look,
+  chords,
   label: name,
   children,
 }: BoardProps) {
   const vb = viewBoxFor(board);
+  const near = chords === undefined ? undefined : nearViewBox(board, view, chords);
   const squares: string[] = [];
   for (let r = board.ranks - 1; r >= 0; r--)
-    for (let f = 0; f < board.files; f++) squares.push(squareName({ file: f, rank: r }));
+    for (let f = 0; f < board.files; f++) {
+      const name = squareName({ file: f, rank: r });
+      if (chords === undefined || chordOf(board, view, name) < chords) squares.push(name);
+    }
   const centers = new Map(squares.map((sq) => [sq, squareCenter(board, view, sq)]));
   const at = new Map(squares.map((sq) => [`${centers.get(sq)!.x},${centers.get(sq)!.y}`, sq]));
 
@@ -106,7 +120,7 @@ export function Board({
     <svg
       className="board"
       data-view={view}
-      viewBox={`${vb.min} ${vb.min} ${vb.size} ${vb.size}`}
+      viewBox={near ?? `${vb.min} ${vb.min} ${vb.size} ${vb.size}`}
       role={interactive ? "group" : "img"}
       aria-label={name ?? `Board, ${view} seat`}
     >

@@ -224,6 +224,7 @@ The owner decides in the ledger. Until a decision is made, its default applies w
 | D24 | Offline play | Decided: both; installable web app first (built in S27), desktop download later (no step yet) | S27 |
 | D25 | PGN tags for Apex games | Open; default: `Variant "Apex Chess"`, `Ruleset "<id> <version>"`, and both setup codes in `LightSetup` and `DarkSetup` (provisional) | S33 |
 | D26 | PGN import UI | Open; default (provisional): a file picker and a paste box under Home "More", opening the game in Replay, from which it can be played on (live ruleset version only); nothing saved; cap 200 KB | S34 |
+| D27 | Presets | Decided 2026-12-23: six presets by name, plus two with a pawn next to the king; bishops always on different colors; win rates shown (0008). Names and arrangements of the two pawn presets are Claude's, confirmed by merging | presets |
 
 ## Ledger sync format
 

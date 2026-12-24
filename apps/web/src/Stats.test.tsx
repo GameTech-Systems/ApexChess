@@ -38,7 +38,7 @@ describe("Stats screen", () => {
     expect(html).toContain("Setup features");
     expect(html).toContain(`|z| ≥ ${snap.zCritical.families.toFixed(2)}`);
     expect(html).toContain("K/BR/RQB/PPPP/PPNPP/5N");
-    expect(html).toContain("(default)");
+    expect(html).toContain("(Default)");
     expect(html).toContain("at least 30 games");
     expect(html).toContain("at least 10 plies");
     expect(html).toContain("light ahead");

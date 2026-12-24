@@ -63,6 +63,9 @@ importers:
       '@apexchess/online':
         specifier: workspace:*
         version: link:../../packages/online
+      '@apexchess/sim':
+        specifier: workspace:*
+        version: link:../../packages/sim
       '@mdi/js':
         specifier: 7.4.47
         version: 7.4.47

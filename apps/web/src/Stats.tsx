@@ -1,5 +1,6 @@
 /** Public setup statistics (S19b): the daily snapshot from /api/stats, measures from decisions 0003. */
 import { useEffect, useState } from "react";
+import { catalog, resolveRuleset } from "@apexchess/engine";
 import type {
   RulesetRef,
   StatsListing,
@@ -7,6 +8,7 @@ import type {
   StatsSnapshot,
   StatsSummary,
 } from "@apexchess/online";
+import { presetNameById } from "./presets";
 
 type FetchFn = (url: string) => Promise<Response>;
 const browserFetch: FetchFn = (url) => fetch(url);
@@ -76,6 +78,10 @@ function Bar({ rows, z, alpha }: { rows: StatsRow[]; z: number; alpha: number })
   );
 }
 
+const ruleset = resolveRuleset(catalog, "standard");
+/** The preset a family is, by the app's name for it. */
+const nameOf = (f: StatsRow) => presetNameById(ruleset, f.label) ?? f.preset;
+
 export function StatsView({ snapshot: s }: { snapshot: StatsSnapshot }) {
   const { minGames, minPlies, alpha } = s.options;
   const first: [string, StatsSummary][] = [];
@@ -124,7 +130,7 @@ export function StatsView({ snapshot: s }: { snapshot: StatsSnapshot }) {
                 <tr key={f.label}>
                   <td>
                     <code>{f.label}</code>
-                    {f.preset ? ` (${f.preset})` : ""}
+                    {nameOf(f) ? ` (${nameOf(f)})` : ""}
                   </td>
                   <Cells s={f.summary} />
                   <td>{f.standsOut ? "yes" : ""}</td>
