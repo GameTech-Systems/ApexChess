@@ -1,0 +1,15 @@
+{
+  "ruleset": "standard",
+  "bot": {
+    "depth": 3,
+    "maxNodes": 12000,
+    "opening": {
+      "plies": 8,
+      "margin": 40
+    }
+  },
+  "seed": 2000000000,
+  "maxPlies": 400,
+  "gamesPerPair": 200,
+  "setups": "presets"
+}
