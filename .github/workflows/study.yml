@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: study-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   GROUPS_TOTAL: 16

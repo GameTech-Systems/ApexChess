@@ -6,7 +6,7 @@ Date: 2026-12-23 · Status: presets decided by the owner; the study design is Cl
 
 - **Decided by the owner:** Wing Rooks, Wing Knights, Bishop Scout, Twin Rooks, Outrider and Siege, with those names, plus a couple more with at least one pawn next to the king (chord 1). The app shows each preset's win rate, overall, against the default, and against each other preset.
 - **Owner's rule for presets:** the two bishops start on different colors, so together they can attack a king anywhere. All squares of a chord share one color, so the bishops stand an odd number of chords apart. Player's Choice still allows one color (D6).
-- **The pawn presets** came from 14 arrangements in a screening study (`packages/sim/studies/pawn-by-king-screen.json`). Rule fixed before the run: of those closest to 50% against the default and the six presets above, take one with one pawn on chord 1 and one with two. The screen only chooses; its games are not in the published numbers.
+- **The pawn presets** came from 14 arrangements in a screening study (`packages/sim/studies/pawn-by-king-screen.json`). Rule fixed before the run: of those closest to 50% against the default and the six presets above, take one with one pawn on chord 1 and one with two. The screen only chooses; its games are not in the published numbers. Result (8,400 games, share against those seven): King's Guard 55.5%, the closest with two pawns, and Far Rook 49.3%, the closest with one. Names are Claude's; the owner confirms them by merging.
 
 ## Study
 
@@ -15,6 +15,7 @@ Date: 2026-12-23 · Status: presets decided by the owner; the study design is Cl
 - **Varied openings:** for the first 8 half-moves it plays, at random, any move scoring within 40 of its best (a pawn is worth 252). A first screening run without this showed why it is needed: a pair's games repeated one or two openings, so a single early tactic decided whole pairings (one setup scored 3% against the default) and 1,000 games would have looked far surer than they were. That run was thrown away and the screen repeated. The S15 report (0003) used the same repeating bot, so read its ranges as too narrow.
 - **Win rate** = (wins + draws / 2) / games, so a pair's two rates add up to 100%. This is 0003's "score"; the site calls it the win rate and says a draw is half a win. A preset's overall rate is over all its games, the same number against each opponent.
 - **Range:** 95% Wilson interval. A result is "clearly ahead" or "behind" when the whole range is on one side of 50%. With about 36 pairs, one or two may cross that line by luck.
+- **Check with a stronger computer:** `packages/sim/studies/presets-deep.json` repeats the study at depth 3, node cap 12000, 200 games per pair, to see whether the order holds. It is reported here, not in the app.
 - Results describe this computer, not people, and change no rule.
 
 ## Running it

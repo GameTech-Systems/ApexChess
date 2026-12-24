@@ -1,0 +1,26 @@
+{
+  "id": "kings-guard",
+  "version": "1.0.0",
+  "status": "official",
+  "name": "King's Guard",
+  "pieces": {
+    "h1": "king",
+    "g1": "pawn",
+    "h2": "pawn",
+    "f1": "rook",
+    "g2": "bishop",
+    "h3": "rook",
+    "e1": "pawn",
+    "f2": "queen",
+    "g3": "bishop",
+    "h4": "pawn",
+    "d1": "pawn",
+    "e2": "knight",
+    "f3": "pawn",
+    "g4": "knight",
+    "h5": "pawn",
+    "e3": "pawn"
+  },
+  "description": "Two pawns stand beside the king.",
+  "source": "Owner decision, 2026-12-23: add presets with a pawn next to the king. Arrangement chosen by the screening rule in docs/decisions/0008-preset-study.md; the owner confirms it and the name by merging."
+}

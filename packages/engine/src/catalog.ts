@@ -13,6 +13,8 @@ import bishopScout from "../../../rules/setups/bishop-scout.json";
 import twinRooks from "../../../rules/setups/twin-rooks.json";
 import outrider from "../../../rules/setups/outrider.json";
 import siege from "../../../rules/setups/siege.json";
+import kingsGuard from "../../../rules/setups/kings-guard.json";
+import farRook from "../../../rules/setups/far-rook.json";
 import type { Board, PieceSet, RulesCatalog, Ruleset, Setup } from "./rules";
 
 /**
@@ -32,6 +34,8 @@ export const catalog: RulesCatalog = {
     twinRooks,
     outrider,
     siege,
+    kingsGuard,
+    farRook,
   ] as Setup[],
   rulesets: [standardRuleset0 as Ruleset, standardRuleset1 as Ruleset],
 };
