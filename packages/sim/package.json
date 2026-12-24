@@ -7,6 +7,7 @@
   "types": "src/index.ts",
   "scripts": {
     "sim": "vite-node src/cli.ts",
+    "study": "vite-node src/studyCli.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

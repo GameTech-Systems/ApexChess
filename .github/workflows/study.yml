@@ -1,0 +1,103 @@
+name: Setup study
+
+# Plays a setup study (packages/sim/studies/<id>.json) across many machines and adds up the counts.
+# It runs when a study file changes on a branch, or by hand. It only reads the repository: the
+# result is kept as an artifact and printed in the last job, and is committed in a pull request.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["packages/sim/studies/*.json"]
+  workflow_dispatch:
+    inputs:
+      study:
+        description: Study id (the file name in packages/sim/studies, without .json)
+        required: true
+        default: presets
+
+permissions:
+  contents: read
+
+concurrency:
+  group: study-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GROUPS_TOTAL: 16
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      study: ${{ steps.pick.outputs.study }}
+      groups: ${{ steps.pick.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: pick
+        env:
+          ASKED: ${{ inputs.study }}
+        run: |
+          set -euo pipefail
+          study="$ASKED"
+          if [ -z "$study" ]; then
+            file=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- ':(glob)packages/sim/studies/*.json')
+            [ "$(printf '%s\n' "$file" | wc -l)" = 1 ] || { echo "::error::Change one study per commit, last in the push."; exit 1; }
+            study=$(basename "$file" .json)
+          fi
+          [[ "$study" =~ ^[a-z0-9-]+$ ]] && [ -f "packages/sim/studies/$study.json" ] || { echo "::error::No study named $study."; exit 1; }
+          echo "study=$study" >> "$GITHUB_OUTPUT"
+          echo "groups=$(seq -s, 0 $((GROUPS_TOTAL - 1)) | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      matrix:
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - env:
+          STUDY: ${{ needs.plan.outputs.study }}
+          GROUP: ${{ matrix.group }}
+        run: pnpm study run "$STUDY" --group "$GROUP" --groups "$GROUPS_TOTAL" --jobs 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.group }}
+          path: sim-out/study
+          retention-days: 7
+
+  merge:
+    needs: [plan, play]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: sim-out/study
+          merge-multiple: true
+      - env:
+          STUDY: ${{ needs.plan.outputs.study }}
+        run: |
+          pnpm study merge "$STUDY"
+          cat sim-out/study/result.md >> "$GITHUB_STEP_SUMMARY"
+          cat sim-out/study/result.md
+          echo "RESULT $(cat sim-out/study/result.json)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: sim-out/study/result.*

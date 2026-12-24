@@ -1,0 +1,117 @@
+{
+  "ruleset": "standard",
+  "bot": {
+    "depth": 2,
+    "maxNodes": 3000
+  },
+  "seed": 500000000,
+  "maxPlies": 400,
+  "gamesPerPair": 40,
+  "setups": [
+    {
+      "id": "default",
+      "name": "Default",
+      "code": "K/BR/RQB/PPPP/PPNPP/5N"
+    },
+    {
+      "id": "wing-rooks",
+      "name": "Wing Rooks",
+      "code": "K/BN/NQB/PPPP/RPPPR/2P3"
+    },
+    {
+      "id": "wing-knights",
+      "name": "Wing Knights",
+      "code": "K/RB/RQB/PPPP/NPPPN/2P3"
+    },
+    {
+      "id": "bishop-scout",
+      "name": "Bishop Scout",
+      "code": "K/RR/NQN/PPPP/PPBPP/3B2"
+    },
+    {
+      "id": "twin-rooks",
+      "name": "Twin Rooks",
+      "code": "K/RR/BQN/PBPP/PNPPP/2P3"
+    },
+    {
+      "id": "outrider",
+      "name": "Outrider",
+      "code": "K/BQ/RBR/PPPP/PPNPP/N5"
+    },
+    {
+      "id": "siege",
+      "name": "Siege",
+      "code": "K/BN/PQB/PRRP/PNPPP/2P3"
+    },
+    {
+      "id": "c1",
+      "name": "C1",
+      "code": "K/PP/RQB/NBRN/PPPPP/2P3"
+    },
+    {
+      "id": "c2",
+      "name": "C2",
+      "code": "K/PP/RQR/BPPN/PNPBP/2P3"
+    },
+    {
+      "id": "c3",
+      "name": "C3",
+      "code": "K/PR/BQR/PBPP/PNPNP/2P3"
+    },
+    {
+      "id": "c4",
+      "name": "C4",
+      "code": "K/PB/RBR/PQPP/PNPNP/2P3"
+    },
+    {
+      "id": "c5",
+      "name": "C5",
+      "code": "K/PB/BQR/PRPP/PNPNP/2P3"
+    },
+    {
+      "id": "c6",
+      "name": "C6",
+      "code": "K/PQ/RBR/PBPP/PNPNP/2P3"
+    },
+    {
+      "id": "c7",
+      "name": "C7",
+      "code": "K/PN/RQB/PPBP/PPNPP/2R3"
+    },
+    {
+      "id": "c8",
+      "name": "C8",
+      "code": "K/PR/RQB/PPBP/PPNPP/5N"
+    },
+    {
+      "id": "c9",
+      "name": "C9",
+      "code": "K/PP/RBR/PQBP/PNPNP/2P3"
+    },
+    {
+      "id": "c10",
+      "name": "C10",
+      "code": "K/PP/NQN/RBPR/PPBPP/2P3"
+    },
+    {
+      "id": "c11",
+      "name": "C11",
+      "code": "K/PN/BQR/PRBP/PPNPP/2P3"
+    },
+    {
+      "id": "c12",
+      "name": "C12",
+      "code": "K/PB/NBN/PRRP/PQPPP/2P3"
+    },
+    {
+      "id": "c13",
+      "name": "C13",
+      "code": "K/PR/NQB/PBPP/PPNPP/R5"
+    },
+    {
+      "id": "c14",
+      "name": "C14",
+      "code": "K/PR/BNR/PBPP/PPQPP/2N3"
+    }
+  ]
+}
