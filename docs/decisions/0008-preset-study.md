@@ -24,7 +24,12 @@ A changed study file on a branch starts `.github/workflows/study.yml`: 16 machin
 
 ## Setup test in the app
 
-`apps/web/src/setupTest.ts` plays the same computer on the player's device and counts the same way. It stores and sends nothing. "Copy AI prompt" makes text with the setups, the table and how to read it, to paste into any AI chat.
+`apps/web/src/setupTest.ts` plays the same computer on the player's device and counts the same way. Either side can be a preset or a setup of the player's own. It stores and sends nothing.
+
+Two prompts go with it (`aiPrompt.ts`), to paste into any AI chat:
+
+- **Results prompt** ("Copy AI prompt"): the setups, the table, and how to read it.
+- **Test prompt** ("Copy test prompt"): asks an AI that can run code to play the games itself. It holds the full rules in words and move counts from two positions, so the AI can check its program; an AI that cannot run code is told to give no numbers. Checked on 2026-12-23 with a program written from the prompt's text alone: both counts matched, and Outrider won 71% of 112 games against Wing Knights (76% in the study). A test fails when the ruleset changes, so the text is reviewed.
 
 ## Result (2026-12-23, 36,000 games)
 
